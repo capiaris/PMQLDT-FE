@@ -38,7 +38,7 @@ npm run dev
    ```bash
    cd ../PMQLDT-BE && make seed-admin EMAIL=admin@example.com PASSWORD='ChangeMe!123456'
    ```
-2. Mở `http://localhost:5173/login`, nhập email + mật khẩu ở trên → vào trang **Người dùng**.
+2. Mở `http://localhost:5173/login`, nhập tên đăng nhập + mật khẩu ở trên → vào trang **Tài khoản** (admin) hoặc **Tổng quan**.
 
 **Kiểm tra môi trường** (nếu gặp lỗi khó hiểu):
 
@@ -124,8 +124,8 @@ search, sort, filters` lên URL nên F5 không mất bộ lọc.
 
 - Response backend luôn là `{ success, data, meta, error }`; `httpClient` đã parse sẵn
   (`getList` trả về `{ items, meta }`, lỗi ném `ApiClientError` có `code`, `message`, `details`).
-- `/auth/me` hiện chưa trả `permissions`; `LoginPage` tạm suy ra từ role (`SUPER_ADMIN` → `users:*`).
-  Khi backend bổ sung `permissions`, chỉ cần sửa `inferPermissionsFromRoles` để dùng trực tiếp.
+- `/auth/me` trả `UserDto` (chưa kèm `permissions`); FE suy ra permissions từ `role` theo đúng bảng `PERMISSIONS_BY_ROLE` của backend (`src/core/auth/auth.store.ts`).
+- Tài khoản demo ở màn đăng nhập (tuỳ chọn): đặt `VITE_QUICK_ACCOUNTS='admin:Quản trị:ChangeMe!123456'` trong `.env`.
 - Chưa có endpoint Excel / background job; `ExcelImportModal`, `ExcelExportButton`, `useJobPolling`
   đã sẵn sàng theo hợp đồng dự kiến.
 - Biến môi trường: `VITE_API_BASE_URL` (để trống = dùng proxy `/api`), `VITE_PROXY_TARGET` (mặc định `http://localhost:3000`).

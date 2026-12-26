@@ -1,42 +1,46 @@
+import type { UserRole } from '@/core/auth';
 import { httpClient, type PaginatedResponse } from '@/core/http';
 import { useApiMutation, useApiQuery } from '@/core/query';
 
+/** Đúng shape `UserDto` backend trả về. */
 export interface User {
   id: string;
-  code: string;
-  email: string;
-  name: string;
+  username: string;
+  fullName: string;
+  rank: string | null;
+  position: string | null;
   phone: string | null;
-  status: string;
-  roles: string[];
-  customFields: Record<string, unknown> | null;
-  lastLoginAt: string | null;
+  role: UserRole;
+  isActive: boolean;
+  unitId: string | null;
+  unitName?: string | null;
   createdAt: string;
   updatedAt: string;
-  deletedAt: string | null;
 }
 
 export interface CreateUserPayload {
-  code: string;
-  email: string;
-  name: string;
+  username: string;
+  fullName: string;
   password: string;
+  rank?: string;
+  position?: string;
   phone?: string;
-  status?: string;
-  roles?: string[];
-  customFields?: Record<string, unknown>;
+  role?: UserRole;
+  isActive?: boolean;
+  unitId?: string;
 }
 
 export interface UpdateUserPayload {
-  name?: string;
-  email?: string;
+  fullName?: string;
+  rank?: string;
+  position?: string;
   phone?: string;
-  status?: string;
-  roles?: string[];
-  customFields?: Record<string, unknown>;
+  role?: UserRole;
+  isActive?: boolean;
+  unitId?: string;
 }
 
-export type ListQueryParams = Record<string, string | number | undefined>;
+export type ListQueryParams = Record<string, string | number | boolean | undefined>;
 
 const BASE = '/api/v1/users';
 

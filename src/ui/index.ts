@@ -10,6 +10,7 @@ export * from './primitives/AppDrawer';
 export * from './primitives/AppUpload';
 export * from './primitives/AppFormField';
 export * from './primitives/AppIcon';
+export * from './primitives/AppSvgIcon';
 export * from './data-display/AppTable';
 export * from './data-display/AppPagination';
 export * from './data-display/AppSearchBar';

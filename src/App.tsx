@@ -1,11 +1,25 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { useAuthStore } from '@/core/auth';
+import { useAuthStore, type AuthUser } from '@/core/auth';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { UsersListPage } from '@/features/users/UsersListPage';
-import { AdminLayout, type MenuItemConfig } from '@/layouts/AdminLayout';
+import { AppShell, type NavItem } from '@/layouts/AppShell';
 
-const MENU_ITEMS: MenuItemConfig[] = [
-  { key: '/users', label: 'Người dùng', permission: 'users:read' },
+const NAV_ITEMS: NavItem[] = [
+  {
+    key: '/dashboard',
+    label: 'Tổng quan',
+    icon: 'chart',
+    path: '/dashboard',
+    visible: () => true,
+  },
+  {
+    key: '/users',
+    label: 'Tài khoản',
+    icon: 'key',
+    path: '/users',
+    visible: (user) => !!user && user.role === 'ADMIN',
+  },
 ];
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -14,21 +28,45 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function RequireRole({
+  allow,
+  children,
+}: {
+  allow: (user: AuthUser | null) => boolean;
+  children: React.ReactNode;
+}) {
+  const user = useAuthStore((state) => state.user);
+  if (!allow(user)) return <Navigate to="/dashboard" replace />;
+  return <>{children}</>;
+}
+
 export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route
-        path="/users"
+        path="/dashboard"
         element={
           <RequireAuth>
-            <AdminLayout items={MENU_ITEMS}>
-              <UsersListPage />
-            </AdminLayout>
+            <AppShell activeKey="/dashboard" items={NAV_ITEMS}>
+              <DashboardPage />
+            </AppShell>
           </RequireAuth>
         }
       />
-      <Route path="*" element={<Navigate to="/users" replace />} />
+      <Route
+        path="/users"
+        element={
+          <RequireAuth>
+            <RequireRole allow={(user) => user?.role === 'ADMIN'}>
+              <AppShell activeKey="/users" items={NAV_ITEMS}>
+                <UsersListPage />
+              </AppShell>
+            </RequireRole>
+          </RequireAuth>
+        }
+      />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }
