@@ -7,6 +7,7 @@ import { useDebounce } from '@/core/hooks/use-debounce';
 import { avatarHue, avatarText } from '@/layouts/avatar';
 import { PageHeader } from '@/layouts/AppShell';
 import { AppModal, AppSvgIcon } from '@/ui';
+import { OffenderAvatar } from './OffenderAvatar';
 import {
   useAreas,
   useNeighborhoods,
@@ -368,14 +369,16 @@ export function OffendersListPage() {
                   >
                     <td>
                       <div className="who">
-                        <span
+                        <OffenderAvatar
+                          avatarUrl={offender.avatarUrl}
+                          fullName={offender.fullName}
                           className="av"
-                          style={{
+                          fallbackClassName="av"
+                          fallbackStyle={{
                             background: `linear-gradient(135deg,hsl(${hue} 55% 52%),hsl(${hue + 40} 55% 36%))`,
                           }}
-                        >
-                          {avatarText(offender.fullName)}
-                        </span>
+                          fallback={avatarText(offender.fullName)}
+                        />
                         <div>
                           <b>{offender.fullName}</b>
                           <small>

@@ -107,6 +107,8 @@ export interface OffenderPayload {
   hometown?: string;
   occupation?: string;
   identifyingMarks?: string;
+  /** Link ảnh đại diện đã upload lên RustFS (vd `/api/v1/media-files/{id}/content`). */
+  avatarUrl?: string;
   categoryId: string;
   categories?: OffenderCategorySelection[];
   areaId: string;
@@ -310,4 +312,46 @@ export function useUploadOffenderAvatar() {
     },
     { onSuccess: () => void invalidateQueries([['offenders']]) },
   );
+}
+
+/** Metadata tệp/ảnh trả về từ POST /api/v1/media-files (RustFS). */
+export interface MediaFile {
+  id: string;
+  bucket: string;
+  objectKey: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  fileType: 'IMAGE' | 'DOCUMENT' | 'OTHER';
+  checksum: string | null;
+  entityType: string | null;
+  entityId: string | null;
+  uploadedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  /** Đường dẫn tải nội dung qua API — lưu vào `avatar_url` của hồ sơ. */
+  contentUrl: string;
+}
+
+/**
+ * Upload ảnh lên RustFS (POST /api/v1/media-files) trước khi lưu hồ sơ.
+ * Backend trả về `contentUrl`; FE truyền link đó vào `avatarUrl` khi tạo/sửa offender.
+ */
+export function uploadMediaImage(file: File, entityId?: string): Promise<MediaFile> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('entityType', 'offenders');
+  if (entityId) formData.append('entityId', entityId);
+  return httpClient.upload<MediaFile>('/api/v1/media-files', formData);
+}
+
+/**
+ * Tải ảnh theo `avatarUrl` đã lưu (vd `/api/v1/media-files/{id}/content`).
+ * Gọi `GET /api/v1/media-files/content?url=...` (cần Bearer token) rồi đổi sang blob URL
+ * để dùng làm `src` cho thẻ `<img>`.
+ */
+export async function fetchAvatarBlobUrl(avatarUrl: string): Promise<string> {
+  const blob = await httpClient.download('/api/v1/media-files/content', { url: avatarUrl });
+  return URL.createObjectURL(blob);
 }

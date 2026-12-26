@@ -70,6 +70,7 @@ nav button.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;w
 .me small{display:block;color:#8fa3c4;font-size:11px}
 .me button{margin-left:auto;padding:6px;color:#aebdd6}
 .av{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:13px}
+img.av{object-fit:cover}
 main{padding:24px clamp(14px,3vw,34px) 40px;min-width:0}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
 header h1{font-size:23px;letter-spacing:-.01em}

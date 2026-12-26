@@ -19,6 +19,7 @@ import {
   MANAGEMENT_STATUS,
   RISK_LEVELS,
 } from './offenders.constants';
+import { OffenderAvatar } from './OffenderAvatar';
 import { OffenderFormModal } from './OffenderFormModal';
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
@@ -189,18 +190,16 @@ export function OffenderDetailPage() {
       />
 
       <div className="card profile">
-        {offender.avatarUrl ? (
-          <img className="photo" src={offender.avatarUrl} alt={`Ảnh chân dung ${offender.fullName}`} />
-        ) : (
-          <span
-            className="av"
-            style={{
-              background: `linear-gradient(135deg,hsl(${hue} 55% 52%),hsl(${hue + 40} 55% 36%))`,
-            }}
-          >
-            {avatarText(offender.fullName)}
-          </span>
-        )}
+        <OffenderAvatar
+          avatarUrl={offender.avatarUrl}
+          fullName={offender.fullName}
+          className="photo"
+          fallbackClassName="av"
+          fallbackStyle={{
+            background: `linear-gradient(135deg,hsl(${hue} 55% 52%),hsl(${hue + 40} 55% 36%))`,
+          }}
+          fallback={avatarText(offender.fullName)}
+        />
         <div style={{ flex: 1, minWidth: 180 }}>
           <h2>{offender.fullName}</h2>
           <small>

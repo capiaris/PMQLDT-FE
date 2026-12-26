@@ -10,7 +10,7 @@ import {
   useOffenderCategories,
   useOfficersForAssign,
   useUpdateOffender,
-  useUploadOffenderAvatar,
+  uploadMediaImage,
   type Offender,
 } from './offenders.api';
 import {
@@ -145,7 +145,6 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
 
   const createOffender = useCreateOffender();
   const updateOffender = useUpdateOffender();
-  const uploadAvatar = useUploadOffenderAvatar();
 
   const [form, setForm] = useState<FormState>(() =>
     offender ? formFromOffender(offender) : EMPTY_FORM,
@@ -292,7 +291,13 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
 
       if (avatarFile) {
         try {
-          saved = await uploadAvatar.mutateAsync({ id: saved.id, file: avatarFile });
+          // Bước 1: upload ảnh lên RustFS -> backend trả `contentUrl`.
+          // Bước 2: lưu link đó vào `avatar_url` của hồ sơ.
+          const media = await uploadMediaImage(avatarFile, saved.id);
+          saved = await updateOffender.mutateAsync({
+            id: saved.id,
+            avatarUrl: media.contentUrl,
+          });
         } catch (uploadError) {
           notifier.error(
             uploadError instanceof ApiClientError
@@ -514,6 +519,11 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
             accept="image/*"
             onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
           />
+          {avatarFile ? (
+            <small className="hint2">Đã chọn: {avatarFile.name} (sẽ upload lên RustFS khi lưu)</small>
+          ) : offender?.avatarUrl ? (
+            <small className="hint2">Đang dùng ảnh hiện tại; chọn ảnh mới để thay thế.</small>
+          ) : null}
         </label>
       </div>
 
