@@ -286,6 +286,10 @@ main{padding:16px 12px 100px;overflow-x:clip}
 /* AntD đo vị trí popup (Select/DatePicker/Tooltip…) bằng getBoundingClientRect sau khi đổi inset;
    rule transition-duration toàn cục ở trên khiến phép đo dính giữa transition -> popup bị đẩy ra ngoài viewport. */
 .ant-select-dropdown,.ant-picker-dropdown,.ant-tooltip,.ant-popover,.ant-dropdown,.ant-message-notice,.ant-notification-notice{transition:none!important}
+/* Select dropdown dính liền vào ô chọn: bỏ khoảng hở mặc định của AntD, chỉ bo góc phía xa ô chọn.
+   Dùng transform vì AntD đo popup bằng getBoundingClientRect nên margin sẽ bị bù trừ mất. */
+.ant-select-dropdown.ant-select-dropdown-placement-bottomLeft,.ant-select-dropdown.ant-select-dropdown-placement-bottomRight{transform:translateY(-8px);border-start-start-radius:0;border-start-end-radius:0}
+.ant-select-dropdown.ant-select-dropdown-placement-topLeft,.ant-select-dropdown.ant-select-dropdown-placement-topRight{transform:translateY(8px);border-end-start-radius:0;border-end-end-radius:0}
 
 /* ---- bản lite giai đoạn 1: gọn, bỏ hiệu ứng thừa ---- */
 .filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
