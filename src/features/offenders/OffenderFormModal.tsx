@@ -5,29 +5,28 @@ import { notifier } from '@/core/notify';
 import { AppModal } from '@/ui';
 import {
   useAreas,
-  useCreateSubject,
+  useCreateOffender,
   useNeighborhoods,
-  useSubjectCategories,
-  useUpdateSubject,
-  useUploadSubjectAvatar,
+  useOffenderCategories,
+  useUpdateOffender,
+  useUploadOffenderAvatar,
   useUsersForAssign,
-  type Subject,
-} from './subjects.api';
+  type Offender,
+} from './offenders.api';
 import {
-  CATEGORY_GROUPS,
   GENDER_LABELS,
   GENDER_OPTIONS,
   RISK_LEVEL_OPTIONS,
   todayIso,
   type Gender,
   type RiskLevel,
-} from './subjects.constants';
+} from './offenders.constants';
 
-export interface SubjectFormModalProps {
+export interface OffenderFormModalProps {
   open: boolean;
-  subject: Subject | null;
+  offender: Offender | null;
   onClose: () => void;
-  onSaved: (subject: Subject) => void;
+  onSaved: (offender: Offender) => void;
 }
 
 interface RepInfo {
@@ -51,8 +50,10 @@ interface FormState {
   hometown: string;
   occupation: string;
   identifyingMarks: string;
-  categoryId: string;
-  categoryGroup: string;
+  /** Các diện đã chọn (chọn một hoặc nhiều) */
+  categoryIds: string[];
+  /** Lựa chọn con theo từng diện: categoryId -> groupId */
+  categoryGroups: Record<string, string>;
   areaId: string;
   neighborhoodId: string;
   riskLevel: RiskLevel;
@@ -78,8 +79,8 @@ const EMPTY_FORM: FormState = {
   hometown: '',
   occupation: '',
   identifyingMarks: '',
-  categoryId: '',
-  categoryGroup: '',
+  categoryIds: [],
+  categoryGroups: {},
   areaId: '',
   neighborhoodId: '',
   riskLevel: 'TRUNG_BINH',
@@ -90,68 +91,75 @@ const EMPTY_FORM: FormState = {
   repPhone: '',
 };
 
-function formFromSubject(subject: Subject | null): FormState {
-  if (!subject) return EMPTY_FORM;
-  const extra = subject.extraData ?? {};
+function formFromOffender(offender: Offender | null): FormState {
+  if (!offender) return EMPTY_FORM;
+  const extra = offender.extraData ?? {};
   const rep = (extra.rep as RepInfo | undefined) ?? {};
-  const group = typeof extra.group === 'string' ? extra.group : '';
+  const assignments = offender.categories ?? [];
+  const categoryIds = assignments.length
+    ? assignments.map((item) => item.categoryId)
+    : [offender.categoryId];
+  const categoryGroups: Record<string, string> = {};
+  for (const item of assignments) {
+    if (item.groupId) categoryGroups[item.categoryId] = item.groupId;
+  }
   return {
-    fullName: subject.fullName,
-    aliases: subject.aliases ?? '',
-    gender: subject.gender,
-    dateOfBirth: subject.dateOfBirth ? subject.dateOfBirth.slice(0, 10) : '',
-    birthYear: subject.birthYear ? String(subject.birthYear) : '',
-    cccd: subject.cccd ?? '',
-    nationality: subject.nationality ?? 'Việt Nam',
-    ethnicity: subject.ethnicity ?? '',
-    phone: subject.phone ?? '',
-    permanentAddress: subject.permanentAddress ?? '',
-    temporaryAddress: subject.temporaryAddress ?? '',
-    hometown: subject.hometown ?? '',
-    occupation: subject.occupation ?? '',
-    identifyingMarks: subject.identifyingMarks ?? '',
-    categoryId: subject.categoryId,
-    categoryGroup: group,
-    areaId: subject.areaId ?? '',
-    neighborhoodId: subject.neighborhoodId ?? '',
-    riskLevel: subject.riskLevel,
-    assignedOfficerId: subject.assignedOfficerId ?? '',
-    note: subject.note ?? '',
+    fullName: offender.fullName,
+    aliases: offender.aliases ?? '',
+    gender: offender.gender,
+    dateOfBirth: offender.dateOfBirth ? offender.dateOfBirth.slice(0, 10) : '',
+    birthYear: offender.birthYear ? String(offender.birthYear) : '',
+    cccd: offender.cccd ?? '',
+    nationality: offender.nationality ?? 'Việt Nam',
+    ethnicity: offender.ethnicity ?? '',
+    phone: offender.phone ?? '',
+    permanentAddress: offender.permanentAddress ?? '',
+    temporaryAddress: offender.temporaryAddress ?? '',
+    hometown: offender.hometown ?? '',
+    occupation: offender.occupation ?? '',
+    identifyingMarks: offender.identifyingMarks ?? '',
+    categoryIds,
+    categoryGroups,
+    areaId: offender.areaId ?? '',
+    neighborhoodId: offender.neighborhoodId ?? '',
+    riskLevel: offender.riskLevel,
+    assignedOfficerId: offender.assignedOfficerId ?? '',
+    note: offender.note ?? '',
     repName: rep.name ?? '',
     repRole: rep.role ?? '',
     repPhone: rep.phone ?? '',
   };
 }
 
-/** Modal thêm/sửa hồ sơ đối tượng theo bản mẫu cadk-source, nối API /subjects + /areas + /media-files. */
-export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFormModalProps) {
-  const isEdit = !!subject;
+/** Modal thêm/sửa hồ sơ đối tượng theo bản mẫu cadk-source, nối API /offenders + /areas + /media-files. */
+export function OffenderFormModal({ open, offender, onClose, onSaved }: OffenderFormModalProps) {
+  const isEdit = !!offender;
   const permissions = useAuthStore((state) => state.user?.permissions) ?? [];
   const canAssign = permissions.includes('users:read');
 
-  const { data: categories = [] } = useSubjectCategories();
+  const { data: categories = [] } = useOffenderCategories();
   const { data: areas = [] } = useAreas();
   const { data: officers = [] } = useUsersForAssign(canAssign && open);
 
-  const createSubject = useCreateSubject();
-  const updateSubject = useUpdateSubject();
-  const uploadAvatar = useUploadSubjectAvatar();
+  const createOffender = useCreateOffender();
+  const updateOffender = useUpdateOffender();
+  const uploadAvatar = useUploadOffenderAvatar();
 
   const [form, setForm] = useState<FormState>(() =>
-    subject ? formFromSubject(subject) : EMPTY_FORM,
+    offender ? formFromOffender(offender) : EMPTY_FORM,
   );
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [prevOpen, setPrevOpen] = useState(open);
-  const [prevSubject, setPrevSubject] = useState(subject);
+  const [prevOffender, setPrevOffender] = useState(offender);
 
-  if (open !== prevOpen || subject !== prevSubject) {
+  if (open !== prevOpen || offender !== prevOffender) {
     setPrevOpen(open);
-    setPrevSubject(subject);
+    setPrevOffender(offender);
     if (open) {
       setForm(
-        subject
-          ? formFromSubject(subject)
+        offender
+          ? formFromOffender(offender)
           : { ...EMPTY_FORM, areaId: areas[0]?.id ?? '' },
       );
       setAvatarFile(null);
@@ -179,11 +187,30 @@ export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFor
     }));
   };
 
-  const selectedCategory = useMemo(
-    () => categories.find((item) => item.id === form.categoryId) ?? null,
-    [categories, form.categoryId],
+  const selectedCategories = useMemo(
+    () =>
+      form.categoryIds
+        .map((id) => categories.find((item) => item.id === id))
+        .filter((item): item is (typeof categories)[number] => !!item),
+    [categories, form.categoryIds],
   );
-  const groupOptions = selectedCategory ? CATEGORY_GROUPS[selectedCategory.code] ?? [] : [];
+  const specialCategories = selectedCategories.filter((item) => item.groups.length > 0);
+
+  const toggleCategory = (categoryId: string, checked: boolean) => {
+    setForm((prev) => {
+      const category = categories.find((item) => item.id === categoryId);
+      const nextIds = checked
+        ? [...prev.categoryIds, categoryId]
+        : prev.categoryIds.filter((id) => id !== categoryId);
+      const nextGroups = { ...prev.categoryGroups };
+      if (!checked) {
+        delete nextGroups[categoryId];
+      } else if (category && category.groups.length > 0) {
+        nextGroups[categoryId] = nextGroups[categoryId] ?? category.groups[0]!.id;
+      }
+      return { ...prev, categoryIds: nextIds, categoryGroups: nextGroups };
+    });
+  };
 
   const handleSubmit = async () => {
     const fullName = form.fullName.trim();
@@ -191,9 +218,15 @@ export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFor
       notifier.warning('Vui lòng nhập họ và tên.');
       return;
     }
-    if (!form.categoryId) {
-      notifier.warning('Vui lòng chọn diện đối tượng.');
+    if (form.categoryIds.length === 0) {
+      notifier.warning('Chọn ít nhất một diện đối tượng.');
       return;
+    }
+    for (const category of specialCategories) {
+      if (!form.categoryGroups[category.id]) {
+        notifier.warning(`Vui lòng chọn lựa chọn con cho diện "${category.name}".`);
+        return;
+      }
     }
     if (!effectiveAreaId || !effectiveNeighborhoodId) {
       notifier.warning('Vui lòng chọn địa bàn và khu phố.');
@@ -204,9 +237,8 @@ export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFor
       return;
     }
 
-    const extraData: Record<string, unknown> = { ...(subject?.extraData ?? {}) };
-    if (form.categoryGroup) extraData.group = form.categoryGroup;
-    else delete extraData.group;
+    const extraData: Record<string, unknown> = { ...(offender?.extraData ?? {}) };
+    delete extraData.group;
     if (form.repName.trim() || form.repRole.trim() || form.repPhone.trim()) {
       extraData.rep = {
         name: form.repName.trim(),
@@ -216,6 +248,11 @@ export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFor
     } else {
       delete extraData.rep;
     }
+
+    const selections = form.categoryIds.map((categoryId) => ({
+      categoryId,
+      groupId: form.categoryGroups[categoryId] || undefined,
+    }));
 
     const payload = {
       fullName,
@@ -232,7 +269,8 @@ export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFor
       hometown: form.hometown.trim() || undefined,
       occupation: form.occupation.trim() || undefined,
       identifyingMarks: form.identifyingMarks.trim() || undefined,
-      categoryId: form.categoryId,
+      categoryId: form.categoryIds[0]!,
+      categories: selections,
       areaId: effectiveAreaId,
       neighborhoodId: effectiveNeighborhoodId,
       riskLevel: form.riskLevel,
@@ -243,9 +281,9 @@ export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFor
 
     setSaving(true);
     try {
-      let saved = subject
-        ? await updateSubject.mutateAsync({ id: subject.id, ...payload })
-        : await createSubject.mutateAsync(payload);
+      let saved = offender
+        ? await updateOffender.mutateAsync({ id: offender.id, ...payload })
+        : await createOffender.mutateAsync(payload);
 
       if (avatarFile) {
         try {
@@ -396,48 +434,45 @@ export function SubjectFormModal({ open, subject, onClose, onSaved }: SubjectFor
       </label>
 
       <p className="fld">
-        <span>Diện đối tượng (bắt buộc)</span>
+        <span>Diện đối tượng (chọn một hoặc nhiều)</span>
       </p>
-      <label className="fld">
-        <span>Chọn diện</span>
-        <select
-          value={form.categoryId}
-          onChange={(event) => {
-            const categoryId = event.target.value;
-            const category = categories.find((item) => item.id === categoryId);
-            const groups = category ? CATEGORY_GROUPS[category.code] ?? [] : [];
-            setForm((prev) => ({
-              ...prev,
-              categoryId,
-              categoryGroup: groups[0] ?? '',
-            }));
-          }}
-        >
-          <option value="">— Chọn diện —</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {groupOptions.length > 0 ? (
-        <div className="dienbox">
+      <div className="chips">
+        {categories.map((category) => (
+          <label key={category.id}>
+            <input
+              type="checkbox"
+              checked={form.categoryIds.includes(category.id)}
+              onChange={(event) => toggleCategory(category.id, event.target.checked)}
+            />
+            {category.name}
+          </label>
+        ))}
+      </div>
+      {specialCategories.map((category) => (
+        <div key={category.id} className="dienbox">
           <label className="fld">
-            <span>Nhóm thuộc diện: {selectedCategory?.name}</span>
+            <span>Nhóm thuộc diện: {category.name}</span>
             <select
-              value={form.categoryGroup}
-              onChange={(event) => setField('categoryGroup', event.target.value)}
+              value={form.categoryGroups[category.id] ?? ''}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  categoryGroups: {
+                    ...prev.categoryGroups,
+                    [category.id]: event.target.value,
+                  },
+                }))
+              }
             >
-              {groupOptions.map((group) => (
-                <option key={group} value={group}>
-                  {group}
+              {category.groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
                 </option>
               ))}
             </select>
           </label>
         </div>
-      ) : null}
+      ))}
 
       <h4>Thành phần quản lý</h4>
       <div className="grid2">

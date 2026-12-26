@@ -10,21 +10,21 @@ import { AppModal, AppSvgIcon } from '@/ui';
 import {
   useAreas,
   useNeighborhoods,
-  useRestoreSubject,
-  useSoftDeleteSubject,
-  useSubjectCategories,
-  useSubjectsList,
-  type Subject,
-  type SubjectListParams,
-} from './subjects.api';
+  useRestoreOffender,
+  useSoftDeleteOffender,
+  useOffenderCategories,
+  useOffendersList,
+  type Offender,
+  type OffenderListParams,
+} from './offenders.api';
 import {
   birthText,
   MANAGEMENT_STATUS,
   RISK_LEVELS,
   type ManagementStatus,
   type RiskLevel,
-} from './subjects.constants';
-import { SubjectFormModal } from './SubjectFormModal';
+} from './offenders.constants';
+import { OffenderFormModal } from './OffenderFormModal';
 
 const PAGE_LIMIT = 20;
 
@@ -42,6 +42,7 @@ interface Filters {
   teamNo: string;
   neighborhoodId: string;
   categoryId: string;
+  categoryGroupId: string;
   riskLevel: string;
   gender: string;
   state: StateTab;
@@ -53,6 +54,7 @@ const EMPTY_FILTERS: Filters = {
   teamNo: '',
   neighborhoodId: '',
   categoryId: '',
+  categoryGroupId: '',
   riskLevel: '',
   gender: '',
   state: '',
@@ -76,37 +78,46 @@ function statusTag(status: ManagementStatus) {
   );
 }
 
-function categoryText(subject: Subject): string {
-  const extra = subject.extraData ?? {};
+function categoryText(offender: Offender): string {
+  const assignments = offender.categories ?? [];
+  if (assignments.length > 0) {
+    return assignments
+      .map((item) => (item.groupName ? `${item.categoryName} · ${item.groupName}` : item.categoryName))
+      .join(', ');
+  }
+  const extra = offender.extraData ?? {};
   const group = typeof extra.group === 'string' ? extra.group : '';
-  const name = subject.categoryName ?? '—';
+  const name = offender.categoryName ?? '—';
   return group ? `${name} · ${group}` : name;
 }
 
-/** Danh sách đối tượng theo giao diện mẫu cadk-source, nối API /subjects. */
-export function SubjectsListPage() {
+/** Danh sách đối tượng theo giao diện mẫu cadk-source, nối API /offenders. */
+export function OffendersListPage() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const permissions = user?.permissions ?? [];
-  const canCreate = permissions.includes('subjects:create');
-  const canDelete = permissions.includes('subjects:delete');
+  const canCreate = permissions.includes('offenders:create');
+  const canDelete = permissions.includes('offenders:delete');
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const [openForm, setOpenForm] = useState(false);
-  const [editing, setEditing] = useState<Subject | null>(null);
-  const [deleting, setDeleting] = useState<Subject | null>(null);
+  const [editing, setEditing] = useState<Offender | null>(null);
+  const [deleting, setDeleting] = useState<Offender | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
   const [busy, setBusy] = useState(false);
 
   const { data: areas = [] } = useAreas();
-  const { data: categories = [] } = useSubjectCategories();
+  const { data: categories = [] } = useOffenderCategories();
+
+  const selectedCategory = categories.find((item) => item.id === filters.categoryId) ?? null;
+  const categoryGroups = selectedCategory?.groups ?? [];
 
   const includeDeleted = filters.state === 'deleted';
   const debouncedSearch = useDebounce(filters.search.trim(), 350);
 
-  const params = useMemo<SubjectListParams>(() => {
-    const p: SubjectListParams = {
+  const params = useMemo<OffenderListParams>(() => {
+    const p: OffenderListParams = {
       page,
       limit: PAGE_LIMIT,
       sort: '-createdAt',
@@ -115,6 +126,7 @@ export function SubjectsListPage() {
       areaId: filters.areaId || undefined,
       neighborhoodId: filters.neighborhoodId || undefined,
       categoryId: filters.categoryId || undefined,
+      categoryGroupId: filters.categoryGroupId || undefined,
       riskLevel: filters.riskLevel || undefined,
       gender: filters.gender || undefined,
       teamNo: filters.teamNo ? Number(filters.teamNo) : undefined,
@@ -127,6 +139,7 @@ export function SubjectsListPage() {
     filters.areaId,
     filters.neighborhoodId,
     filters.categoryId,
+    filters.categoryGroupId,
     filters.riskLevel,
     filters.gender,
     filters.teamNo,
@@ -135,9 +148,9 @@ export function SubjectsListPage() {
     debouncedSearch,
   ]);
 
-  const { data, isLoading, refetch } = useSubjectsList(params);
-  const softDelete = useSoftDeleteSubject();
-  const restore = useRestoreSubject();
+  const { data, isLoading, refetch } = useOffendersList(params);
+  const softDelete = useSoftDeleteOffender();
+  const restore = useRestoreOffender();
 
   const items = data?.items ?? [];
   const total = data?.meta.total ?? 0;
@@ -164,8 +177,8 @@ export function SubjectsListPage() {
     setOpenForm(true);
   };
 
-  const openEdit = (subject: Subject) => {
-    setEditing(subject);
+  const openEdit = (offender: Offender) => {
+    setEditing(offender);
     setOpenForm(true);
   };
 
@@ -185,15 +198,15 @@ export function SubjectsListPage() {
     }
   };
 
-  const handleRestore = async (subject: Subject) => {
+  const handleRestore = async (offender: Offender) => {
     const ok = await notifier.confirm({
       title: 'Khôi phục hồ sơ',
-      content: `Khôi phục hồ sơ "${subject.fullName}" về trạng thái Đang quản lý?`,
+      content: `Khôi phục hồ sơ "${offender.fullName}" về trạng thái Đang quản lý?`,
       okText: 'Khôi phục',
     });
     if (!ok) return;
     try {
-      await restore.mutateAsync(subject.id);
+      await restore.mutateAsync(offender.id);
       notifier.success('Đã khôi phục hồ sơ.');
       await refetch();
     } catch (error) {
@@ -252,7 +265,11 @@ export function SubjectsListPage() {
         </select>
         <select
           value={filters.categoryId}
-          onChange={(event) => setFilter('categoryId', event.target.value)}
+          onChange={(event) => {
+            const categoryId = event.target.value;
+            setFilters((prev) => ({ ...prev, categoryId, categoryGroupId: '' }));
+            setPage(1);
+          }}
         >
           <option value="">Mọi diện</option>
           {categories.map((category) => (
@@ -261,6 +278,22 @@ export function SubjectsListPage() {
             </option>
           ))}
         </select>
+        {categoryGroups.length > 0 ? (
+          <select
+            value={filters.categoryGroupId}
+            onChange={(event) => {
+              setFilters((prev) => ({ ...prev, categoryGroupId: event.target.value }));
+              setPage(1);
+            }}
+          >
+            <option value="">Mọi nhóm thuộc diện</option>
+            {categoryGroups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <select
           value={filters.riskLevel}
           onChange={(event) => setFilter('riskLevel', event.target.value)}
@@ -322,16 +355,16 @@ export function SubjectsListPage() {
                 </td>
               </tr>
             ) : (
-              items.map((subject) => {
-                const hue = avatarHue(subject.fullName);
-                const deleted = !!subject.deletedAt || subject.status === 'DA_XOA_DIEN';
+              items.map((offender) => {
+                const hue = avatarHue(offender.fullName);
+                const deleted = !!offender.deletedAt || offender.status === 'DA_XOA_DIEN';
                 return (
                   <tr
-                    key={subject.id}
+                    key={offender.id}
                     className={deleted ? 'gone' : ''}
                     data-act="open"
                     style={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/subjects/${subject.id}`)}
+                    onClick={() => navigate(`/offenders/${offender.id}`)}
                   >
                     <td>
                       <div className="who">
@@ -341,33 +374,33 @@ export function SubjectsListPage() {
                             background: `linear-gradient(135deg,hsl(${hue} 55% 52%),hsl(${hue + 40} 55% 36%))`,
                           }}
                         >
-                          {avatarText(subject.fullName)}
+                          {avatarText(offender.fullName)}
                         </span>
                         <div>
-                          <b>{subject.fullName}</b>
+                          <b>{offender.fullName}</b>
                           <small>
-                            {subject.subjectCode} · {birthText(subject)}
-                            {subject.cccd ? ` · CCCD ${subject.cccd}` : ''}
+                            {offender.offenderCode} · {birthText(offender)}
+                            {offender.cccd ? ` · CCCD ${offender.cccd}` : ''}
                           </small>
                           <small>
-                            {subject.neighborhoodName ?? '—'}
-                            {subject.areaName ? `, ${subject.areaName}` : ''}
-                            {subject.teamNo ? ` · Tổ ${subject.teamNo}` : ''}
+                            {offender.neighborhoodName ?? '—'}
+                            {offender.areaName ? `, ${offender.areaName}` : ''}
+                            {offender.teamNo ? ` · Tổ ${offender.teamNo}` : ''}
                           </small>
                         </div>
                       </div>
                     </td>
-                    <td className="hide-m">{categoryText(subject)}</td>
-                    <td>{riskTag(subject.riskLevel)}</td>
-                    <td className="hide-m">{statusTag(subject.status)}</td>
-                    <td className="hide-m">{subject.assignedOfficerName ?? '—'}</td>
+                    <td className="hide-m">{categoryText(offender)}</td>
+                    <td>{riskTag(offender.riskLevel)}</td>
+                    <td className="hide-m">{statusTag(offender.status)}</td>
+                    <td className="hide-m">{offender.assignedOfficerName ?? '—'}</td>
                     <td onClick={(event) => event.stopPropagation()}>
                       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                        {!deleted && permissions.includes('subjects:update') ? (
+                        {!deleted && permissions.includes('offenders:update') ? (
                           <button
                             type="button"
                             className="btn sm"
-                            onClick={() => openEdit(subject)}
+                            onClick={() => openEdit(offender)}
                           >
                             Sửa
                           </button>
@@ -376,7 +409,7 @@ export function SubjectsListPage() {
                           <button
                             type="button"
                             className="btn ok sm"
-                            onClick={() => void handleRestore(subject)}
+                            onClick={() => void handleRestore(offender)}
                           >
                             Khôi phục
                           </button>
@@ -387,7 +420,7 @@ export function SubjectsListPage() {
                             className="btn no sm"
                             onClick={() => {
                               setDeleteReason('');
-                              setDeleting(subject);
+                              setDeleting(offender);
                             }}
                           >
                             Xoá
@@ -432,9 +465,9 @@ export function SubjectsListPage() {
         ) : null}
       </div>
 
-      <SubjectFormModal
+      <OffenderFormModal
         open={openForm}
-        subject={editing}
+        offender={editing}
         onClose={() => setOpenForm(false)}
         onSaved={async () => {
           setOpenForm(false);

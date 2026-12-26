@@ -7,19 +7,19 @@ import { avatarHue, avatarText } from '@/layouts/avatar';
 import { PageHeader } from '@/layouts/AppShell';
 import { AppModal } from '@/ui';
 import {
-  useRestoreSubject,
-  useSoftDeleteSubject,
-  useSubjectDetail,
-  useSubjectsList,
-} from './subjects.api';
+  useRestoreOffender,
+  useSoftDeleteOffender,
+  useOffenderDetail,
+  useOffendersList,
+} from './offenders.api';
 import {
   birthText,
   formatVnDate,
   GENDER_LABELS,
   MANAGEMENT_STATUS,
   RISK_LEVELS,
-} from './subjects.constants';
-import { SubjectFormModal } from './SubjectFormModal';
+} from './offenders.constants';
+import { OffenderFormModal } from './OffenderFormModal';
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -30,22 +30,22 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   );
 }
 
-/** Chi tiết đối tượng theo giao diện mẫu cadk-source, nối API /subjects. */
-export function SubjectDetailPage() {
+/** Chi tiết đối tượng theo giao diện mẫu cadk-source, nối API /offenders. */
+export function OffenderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const permissions = useAuthStore((state) => state.user?.permissions) ?? [];
 
-  const { data: subject, isLoading, isError, error, refetch } = useSubjectDetail(id);
-  const softDelete = useSoftDeleteSubject();
-  const restore = useRestoreSubject();
+  const { data: offender, isLoading, isError, error, refetch } = useOffenderDetail(id);
+  const softDelete = useSoftDeleteOffender();
+  const restore = useRestoreOffender();
 
   const [openForm, setOpenForm] = useState(false);
   const [openDelete, setOpenDelete] = useState(false);
   const [deleteReason, setDeleteReason] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const cccd = subject?.cccd ?? '';
+  const cccd = offender?.cccd ?? '';
   const duplicateParams = useMemo(
     () => ({
       page: 1,
@@ -54,21 +54,21 @@ export function SubjectDetailPage() {
     }),
     [cccd],
   );
-  const { data: duplicateList } = useSubjectsList(duplicateParams, { enabled: !!cccd });
+  const { data: duplicateList } = useOffendersList(duplicateParams, { enabled: !!cccd });
 
   const duplicates = cccd
-    ? (duplicateList?.items ?? []).filter((item) => item.id !== subject?.id)
+    ? (duplicateList?.items ?? []).filter((item) => item.id !== offender?.id)
     : [];
 
   const handleDelete = async () => {
-    if (!subject) return;
+    if (!offender) return;
     if (!deleteReason.trim()) {
       notifier.warning('Vui lòng nêu lý do xoá.');
       return;
     }
     setBusy(true);
     try {
-      await softDelete.mutateAsync({ id: subject.id, reason: deleteReason.trim() });
+      await softDelete.mutateAsync({ id: offender.id, reason: deleteReason.trim() });
       notifier.success('Đã chuyển hồ sơ sang trạng thái xoá mềm.');
       setOpenDelete(false);
       setDeleteReason('');
@@ -81,9 +81,9 @@ export function SubjectDetailPage() {
   };
 
   const handleRestore = async () => {
-    if (!subject) return;
+    if (!offender) return;
     try {
-      await restore.mutateAsync(subject.id);
+      await restore.mutateAsync(offender.id);
       notifier.success('Đã khôi phục hồ sơ.');
       await refetch();
     } catch (err) {
@@ -102,7 +102,7 @@ export function SubjectDetailPage() {
     );
   }
 
-  if (isError || !subject) {
+  if (isError || !offender) {
     return (
       <>
         <PageHeader title="Không tìm thấy hồ sơ" />
@@ -111,7 +111,7 @@ export function SubjectDetailPage() {
             {error instanceof Error ? error.message : 'Hồ sơ không tồn tại hoặc đã bị xoá.'}
           </div>
           <div className="acts" style={{ justifyContent: 'center' }}>
-            <button type="button" className="btn" onClick={() => navigate('/subjects')}>
+            <button type="button" className="btn" onClick={() => navigate('/offenders')}>
               ← Danh sách
             </button>
           </div>
@@ -120,32 +120,46 @@ export function SubjectDetailPage() {
     );
   }
 
-  const deleted = !!subject.deletedAt || subject.status === 'DA_XOA_DIEN';
-  const canEdit = !deleted && permissions.includes('subjects:update');
-  const canDelete = !deleted && permissions.includes('subjects:delete');
-  const canRestore = deleted && permissions.includes('subjects:delete');
-  const risk = RISK_LEVELS[subject.riskLevel];
-  const status = MANAGEMENT_STATUS[subject.status];
-  const hue = avatarHue(subject.fullName);
-  const extra = subject.extraData ?? {};
+  const deleted = !!offender.deletedAt || offender.status === 'DA_XOA_DIEN';
+  const canEdit = !deleted && permissions.includes('offenders:update');
+  const canDelete = !deleted && permissions.includes('offenders:delete');
+  const canRestore = deleted && permissions.includes('offenders:delete');
+  const risk = RISK_LEVELS[offender.riskLevel];
+  const status = MANAGEMENT_STATUS[offender.status];
+  const hue = avatarHue(offender.fullName);
+  const extra = offender.extraData ?? {};
   const rep = (extra.rep as { name?: string; role?: string; phone?: string } | undefined) ?? {};
   const group = typeof extra.group === 'string' ? extra.group : '';
+  const categoryList =
+    offender.categories && offender.categories.length > 0
+      ? offender.categories
+      : [
+          {
+            categoryId: offender.categoryId,
+            categoryCode: offender.categoryCode ?? '',
+            categoryName: offender.categoryName ?? '—',
+            categoryColor: offender.categoryColor ?? null,
+            groupId: null,
+            groupCode: null,
+            groupName: group || null,
+          },
+        ];
 
   const daysManaged = Math.max(
     0,
-    Math.round((new Date().getTime() - new Date(subject.createdAt).getTime()) / 86_400_000),
+    Math.round((new Date().getTime() - new Date(offender.createdAt).getTime()) / 86_400_000),
   );
 
   return (
     <>
       <PageHeader
         title="Chi tiết đối tượng"
-        subtitle={`${subject.neighborhoodName ?? '—'} · ${subject.areaName ?? '—'}${
-          subject.teamNo ? ` · Tổ địa bàn ${subject.teamNo}` : ''
+        subtitle={`${offender.neighborhoodName ?? '—'} · ${offender.areaName ?? '—'}${
+          offender.teamNo ? ` · Tổ địa bàn ${offender.teamNo}` : ''
         }`}
         actions={
           <>
-            <button type="button" className="btn" onClick={() => navigate('/subjects')}>
+            <button type="button" className="btn" onClick={() => navigate('/offenders')}>
               ← Danh sách
             </button>
             {canEdit ? (
@@ -175,8 +189,8 @@ export function SubjectDetailPage() {
       />
 
       <div className="card profile">
-        {subject.avatarUrl ? (
-          <img className="photo" src={subject.avatarUrl} alt={`Ảnh chân dung ${subject.fullName}`} />
+        {offender.avatarUrl ? (
+          <img className="photo" src={offender.avatarUrl} alt={`Ảnh chân dung ${offender.fullName}`} />
         ) : (
           <span
             className="av"
@@ -184,18 +198,18 @@ export function SubjectDetailPage() {
               background: `linear-gradient(135deg,hsl(${hue} 55% 52%),hsl(${hue + 40} 55% 36%))`,
             }}
           >
-            {avatarText(subject.fullName)}
+            {avatarText(offender.fullName)}
           </span>
         )}
         <div style={{ flex: 1, minWidth: 180 }}>
-          <h2>{subject.fullName}</h2>
+          <h2>{offender.fullName}</h2>
           <small>
-            {subject.subjectCode} · {GENDER_LABELS[subject.gender]} · Sinh {birthText(subject)}
-            {subject.cccd ? ` · CCCD ${subject.cccd}` : ''}
+            {offender.offenderCode} · {GENDER_LABELS[offender.gender]} · Sinh {birthText(offender)}
+            {offender.cccd ? ` · CCCD ${offender.cccd}` : ''}
           </small>
           <small>
-            {subject.neighborhoodName ?? '—'}
-            {subject.areaName ? `, ${subject.areaName}` : ''} · Quản lý {daysManaged} ngày
+            {offender.neighborhoodName ?? '—'}
+            {offender.areaName ? `, ${offender.areaName}` : ''} · Quản lý {daysManaged} ngày
           </small>
         </div>
         <span className="tag" style={{ ['--c' as string]: risk.color }}>
@@ -208,7 +222,7 @@ export function SubjectDetailPage() {
 
       {deleted ? (
         <div className="note" style={{ ['--c' as string]: '#8a94a6' }}>
-          <b>Hồ sơ đã xoá mềm</b> · Ngày xoá: {formatVnDate(subject.deletedAt)}
+          <b>Hồ sơ đã xoá mềm</b> · Ngày xoá: {formatVnDate(offender.deletedAt)}
           <br />
           <small>Hồ sơ được giữ vĩnh viễn, có thể khôi phục về trạng thái Đang quản lý.</small>
         </div>
@@ -219,44 +233,46 @@ export function SubjectDetailPage() {
           <div className="card">
             <h3>Lý lịch cá nhân</h3>
             <div className="info">
-              <InfoRow label="Họ và tên" value={subject.fullName} />
-              <InfoRow label="Tên gọi khác" value={subject.aliases} />
-              <InfoRow label="Giới tính" value={GENDER_LABELS[subject.gender]} />
-              <InfoRow label="Ngày sinh" value={birthText(subject)} />
-              <InfoRow label="CCCD" value={subject.cccd} />
-              <InfoRow label="Quốc tịch" value={subject.nationality} />
-              <InfoRow label="Dân tộc" value={subject.ethnicity} />
-              <InfoRow label="Số điện thoại" value={subject.phone} />
-              <InfoRow label="Nghề nghiệp" value={subject.occupation} />
-              <InfoRow label="Quê quán" value={subject.hometown} />
+              <InfoRow label="Họ và tên" value={offender.fullName} />
+              <InfoRow label="Tên gọi khác" value={offender.aliases} />
+              <InfoRow label="Giới tính" value={GENDER_LABELS[offender.gender]} />
+              <InfoRow label="Ngày sinh" value={birthText(offender)} />
+              <InfoRow label="CCCD" value={offender.cccd} />
+              <InfoRow label="Quốc tịch" value={offender.nationality} />
+              <InfoRow label="Dân tộc" value={offender.ethnicity} />
+              <InfoRow label="Số điện thoại" value={offender.phone} />
+              <InfoRow label="Nghề nghiệp" value={offender.occupation} />
+              <InfoRow label="Quê quán" value={offender.hometown} />
               <div style={{ gridColumn: '1 / -1' }}>
                 <small>Nơi thường trú</small>
-                {subject.permanentAddress || '—'}
+                {offender.permanentAddress || '—'}
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <small>Tạm trú / Nơi ở hiện tại</small>
-                {subject.temporaryAddress || '—'}
+                {offender.temporaryAddress || '—'}
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <small>Ghi chú biểu hiện</small>
-                {subject.identifyingMarks || '—'}
+                {offender.identifyingMarks || '—'}
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <small>Ghi chú khác</small>
-                {subject.note || '—'}
+                {offender.note || '—'}
               </div>
             </div>
           </div>
 
           <div className="card">
             <h3>Diện đối tượng</h3>
-            <div className="item">
-              <div>
-                <b>{subject.categoryName ?? '—'}</b>
-                {group ? <small>{group}</small> : null}
-                {subject.categoryCode ? <small>Mã diện: {subject.categoryCode}</small> : null}
+            {categoryList.map((item) => (
+              <div key={item.categoryId} className="item">
+                <div>
+                  <b>{item.categoryName}</b>
+                  {item.groupName ? <small>{item.groupName}</small> : null}
+                  {item.categoryCode ? <small>Mã diện: {item.categoryCode}</small> : null}
+                </div>
               </div>
-            </div>
+            ))}
           </div>
         </div>
 
@@ -266,26 +282,26 @@ export function SubjectDetailPage() {
             <div className="item">
               <div>
                 <small>Địa bàn (xã)</small>
-                <b>{subject.areaName ?? '—'}</b>
-                {subject.areaCode ? <small>Mã: {subject.areaCode}</small> : null}
+                <b>{offender.areaName ?? '—'}</b>
+                {offender.areaCode ? <small>Mã: {offender.areaCode}</small> : null}
               </div>
             </div>
             <div className="item">
               <div>
                 <small>Khu phố</small>
-                <b>{subject.neighborhoodName ?? '—'}</b>
+                <b>{offender.neighborhoodName ?? '—'}</b>
               </div>
             </div>
             <div className="item">
               <div>
                 <small>Tổ địa bàn</small>
-                <b>{subject.teamNo ? `Tổ ${subject.teamNo}` : '—'}</b>
+                <b>{offender.teamNo ? `Tổ ${offender.teamNo}` : '—'}</b>
               </div>
             </div>
             <div className="item">
               <div>
                 <small>Cán bộ phụ trách</small>
-                <b>{subject.assignedOfficerName ?? 'Chưa giao'}</b>
+                <b>{offender.assignedOfficerName ?? 'Chưa giao'}</b>
               </div>
             </div>
             <div className="item">
@@ -323,13 +339,13 @@ export function SubjectDetailPage() {
             <div className="item">
               <div>
                 <small>Ngày tạo</small>
-                <b>{formatVnDate(subject.createdAt)}</b>
+                <b>{formatVnDate(offender.createdAt)}</b>
               </div>
             </div>
             <div className="item">
               <div>
                 <small>Cập nhật gần nhất</small>
-                <b>{formatVnDate(subject.updatedAt)}</b>
+                <b>{formatVnDate(offender.updatedAt)}</b>
               </div>
             </div>
           </div>
@@ -343,10 +359,10 @@ export function SubjectDetailPage() {
             <span key={item.id}>
               {index > 0 ? ', ' : ''}
               <a
-                href={`/subjects/${item.id}`}
+                href={`/offenders/${item.id}`}
                 onClick={(event) => {
                   event.preventDefault();
-                  navigate(`/subjects/${item.id}`);
+                  navigate(`/offenders/${item.id}`);
                 }}
               >
                 {item.fullName}
@@ -356,9 +372,9 @@ export function SubjectDetailPage() {
         </div>
       ) : null}
 
-      <SubjectFormModal
+      <OffenderFormModal
         open={openForm}
-        subject={subject}
+        offender={offender}
         onClose={() => setOpenForm(false)}
         onSaved={async () => {
           setOpenForm(false);
@@ -368,7 +384,7 @@ export function SubjectDetailPage() {
 
       <AppModal
         open={openDelete}
-        title={`Xoá đối tượng: ${subject.fullName}`}
+        title={`Xoá đối tượng: ${offender.fullName}`}
         onClose={() => setOpenDelete(false)}
         onOk={() => void handleDelete()}
         okText="Xoá"

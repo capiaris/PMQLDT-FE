@@ -47,12 +47,6 @@ export const GENDER_OPTIONS: Array<{ value: Gender; label: string }> = (
   Object.keys(GENDER_LABELS) as Gender[]
 ).map((value) => ({ value, label: GENDER_LABELS[value] }));
 
-/** Nhóm con của một số diện (extraData.group) theo CATEGORY_GROUPS của backend. */
-export const CATEGORY_GROUPS: Readonly<Record<string, readonly string[]>> = {
-  HS: ['Đối tượng PC02', 'Đối tượng đặc khu quản lý', 'Khác'],
-  MT: ['Quản lý sử dụng', 'Nghi sử dụng', 'Nghi bán lẻ', 'Quản lý sau cai', 'Khác'],
-};
-
 /** Tiện ích ngày local (tránh lệch múi giờ). */
 export function toIsoDate(date: Date): string {
   const y = date.getFullYear();
@@ -71,11 +65,11 @@ export function formatVnDate(iso: string | null | undefined): string {
   return iso.slice(0, 10).split('-').reverse().join('/');
 }
 
-export function birthText(subject: {
+export function birthText(offender: {
   dateOfBirth: string | null;
   birthYear: number | null;
 }): string {
-  if (subject.dateOfBirth) return formatVnDate(subject.dateOfBirth);
-  if (subject.birthYear) return `năm ${subject.birthYear}`;
+  if (offender.dateOfBirth) return formatVnDate(offender.dateOfBirth);
+  if (offender.birthYear) return `năm ${offender.birthYear}`;
   return '—';
 }

@@ -3,8 +3,8 @@ import { useAuthStore, type AuthUser } from '@/core/auth';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { LoginPage } from '@/features/auth/LoginPage';
-import { SubjectDetailPage } from '@/features/subjects/SubjectDetailPage';
-import { SubjectsListPage } from '@/features/subjects/SubjectsListPage';
+import { OffenderDetailPage } from '@/features/offenders/OffenderDetailPage';
+import { OffendersListPage } from '@/features/offenders/OffendersListPage';
 import { UsersListPage } from '@/features/users/UsersListPage';
 import { AppShell, type NavItem } from '@/layouts/AppShell';
 
@@ -17,10 +17,10 @@ const NAV_ITEMS: NavItem[] = [
     visible: () => true,
   },
   {
-    key: '/subjects',
+    key: '/offenders',
     label: 'Đối tượng',
     icon: 'users',
-    path: '/subjects',
+    path: '/offenders',
     visible: () => true,
   },
   {
@@ -57,10 +57,10 @@ function RequireRole({
   return <>{children}</>;
 }
 
-function RequireSubjectsRead({ children }: { children: React.ReactNode }) {
+function RequireOffendersRead({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((state) => state.user);
   const permissions = user?.permissions ?? [];
-  const allowed = !!user && (permissions.includes('subjects:read') || !!user.role);
+  const allowed = !!user && (permissions.includes('offenders:read') || !!user.role);
   if (!allowed) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
@@ -80,26 +80,26 @@ export function App() {
         }
       />
       <Route
-        path="/subjects"
+        path="/offenders"
         element={
           <RequireAuth>
-            <RequireSubjectsRead>
-              <AppShell activeKey="/subjects" items={NAV_ITEMS}>
-                <SubjectsListPage />
+            <RequireOffendersRead>
+              <AppShell activeKey="/offenders" items={NAV_ITEMS}>
+                <OffendersListPage />
               </AppShell>
-            </RequireSubjectsRead>
+            </RequireOffendersRead>
           </RequireAuth>
         }
       />
       <Route
-        path="/subjects/:id"
+        path="/offenders/:id"
         element={
           <RequireAuth>
-            <RequireSubjectsRead>
-              <AppShell activeKey="/subjects" items={NAV_ITEMS}>
-                <SubjectDetailPage />
+            <RequireOffendersRead>
+              <AppShell activeKey="/offenders" items={NAV_ITEMS}>
+                <OffenderDetailPage />
               </AppShell>
-            </RequireSubjectsRead>
+            </RequireOffendersRead>
           </RequireAuth>
         }
       />

@@ -293,7 +293,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/subjects": {
+    "/api/v1/offenders/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách diện đối tượng kèm lựa chọn con */
+        get: operations["OffenderCategoriesController_list"];
+        put?: never;
+        /** Tạo diện đối tượng mới (kèm lựa chọn con đặc thù) */
+        post: operations["OffenderCategoriesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offenders/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cập nhật diện đối tượng */
+        patch: operations["OffenderCategoriesController_update"];
+        trace?: never;
+    };
+    "/api/v1/offenders/categories/{id}/soft-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Xoá mềm diện đối tượng */
+        patch: operations["OffenderCategoriesController_softDelete"];
+        trace?: never;
+    };
+    "/api/v1/offenders/categories/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Khôi phục diện đối tượng đã xoá mềm */
+        patch: operations["OffenderCategoriesController_restore"];
+        trace?: never;
+    };
+    "/api/v1/offenders/categories/{id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thêm lựa chọn con cho diện đặc thù */
+        post: operations["OffenderCategoriesController_createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offenders/categories/{id}/groups/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Sắp xếp lại thứ tự lựa chọn con của diện */
+        patch: operations["OffenderCategoriesController_reorderGroups"];
+        trace?: never;
+    };
+    "/api/v1/offenders/categories/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cập nhật lựa chọn con của diện */
+        patch: operations["OffenderCategoriesController_updateGroup"];
+        trace?: never;
+    };
+    "/api/v1/offenders/categories/groups/{groupId}/soft-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Xoá mềm lựa chọn con của diện */
+        patch: operations["OffenderCategoriesController_softDeleteGroup"];
+        trace?: never;
+    };
+    "/api/v1/offenders": {
         parameters: {
             query?: never;
             header?: never;
@@ -301,34 +438,17 @@ export interface paths {
             cookie?: never;
         };
         /** Danh sách đối tượng có phân trang/filter/sort/search */
-        get: operations["SubjectsController_list"];
+        get: operations["OffendersController_list"];
         put?: never;
         /** Tạo hồ sơ đối tượng (bắt buộc có địa bàn + khu phố) */
-        post: operations["SubjectsController_create"];
+        post: operations["OffendersController_create"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/subjects/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Danh sách diện đối tượng (subject_categories) */
-        get: operations["SubjectsController_listCategories"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/subjects/{id}": {
+    "/api/v1/offenders/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -339,17 +459,17 @@ export interface paths {
          * Chi tiết hồ sơ đối tượng
          * @description Mặc định ẩn hồ sơ đã xoá mềm. Truyền includeDeleted=true để xem cả hồ sơ đã xoá.
          */
-        get: operations["SubjectsController_getById"];
+        get: operations["OffendersController_getById"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         /** Cập nhật hồ sơ đối tượng */
-        patch: operations["SubjectsController_update"];
+        patch: operations["OffendersController_update"];
         trace?: never;
     };
-    "/api/v1/subjects/{id}/avatar": {
+    "/api/v1/offenders/{id}/avatar": {
         parameters: {
             query?: never;
             header?: never;
@@ -363,10 +483,10 @@ export interface paths {
         options?: never;
         head?: never;
         /** Upload ảnh đại diện đối tượng lên RustFS và lưu link vào DB */
-        patch: operations["SubjectsController_uploadAvatar"];
+        patch: operations["OffendersController_uploadAvatar"];
         trace?: never;
     };
-    "/api/v1/subjects/{id}/soft-delete": {
+    "/api/v1/offenders/{id}/soft-delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -380,10 +500,10 @@ export interface paths {
         options?: never;
         head?: never;
         /** Xóa mềm đối tượng (chuyển status sang DA_XOA_DIEN) */
-        patch: operations["SubjectsController_softDelete"];
+        patch: operations["OffendersController_softDelete"];
         trace?: never;
     };
-    "/api/v1/subjects/{id}/restore": {
+    "/api/v1/offenders/{id}/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -397,7 +517,7 @@ export interface paths {
         options?: never;
         head?: never;
         /** Khôi phục đối tượng đã xóa mềm */
-        patch: operations["SubjectsController_restore"];
+        patch: operations["OffendersController_restore"];
         trace?: never;
     };
 }
@@ -466,7 +586,59 @@ export interface components {
             /** @description Refresh token cần thu hồi. Bỏ trống = chỉ trả loggedOut=true. */
             refreshToken?: string;
         };
-        CreateSubjectDto: {
+        CategoryGroupInputDto: {
+            /**
+             * @description Mã lựa chọn (bỏ trống sẽ tự sinh)
+             * @example HS-G01
+             */
+            code?: string;
+            /** @example Đối tượng PC02 */
+            name: string;
+            /** @default 0 */
+            sortOrder: number;
+        };
+        CreateOffenderCategoryDto: {
+            /** @example HS */
+            code: string;
+            /** @example Đối tượng hình sự */
+            name: string;
+            description?: string;
+            /** @example #e5566a */
+            color?: string;
+            /** @default 0 */
+            sortOrder: number;
+            groups?: components["schemas"]["CategoryGroupInputDto"][];
+        };
+        UpdateOffenderCategoryDto: {
+            name?: string;
+            description?: string;
+            color?: string;
+            sortOrder?: number;
+            isActive?: boolean;
+        };
+        CreateCategoryGroupDto: {
+            code?: string;
+            /** @example Nghi bán lẻ */
+            name: string;
+            /** @default 0 */
+            sortOrder: number;
+        };
+        ReorderCategoryGroupsDto: {
+            /** @description Danh sách groupId theo thứ tự mới */
+            groupIds: string[];
+        };
+        UpdateCategoryGroupDto: {
+            name?: string;
+            sortOrder?: number;
+            isActive?: boolean;
+        };
+        OffenderCategorySelectionDto: {
+            /** @description UUID diện đối tượng (offender_categories.id) */
+            categoryId: string;
+            /** @description UUID lựa chọn con (offender_category_groups.id) nếu diện đặc thù */
+            groupId?: string;
+        };
+        CreateOffenderDto: {
             /** @example Nguyễn Văn A */
             fullName: string;
             /** @example A Tám */
@@ -499,8 +671,10 @@ export interface components {
             identifyingMarks?: string;
             /** @description Đường dẫn ảnh đã upload lên RustFS */
             avatarUrl?: string;
-            /** @description UUID diện đối tượng (subject_categories.id) */
-            categoryId: string;
+            /** @description UUID diện chính (offender_categories.id) — tương thích ngược */
+            categoryId?: string;
+            /** @description Danh sách diện (chọn một hoặc nhiều), kèm lựa chọn con nếu diện đặc thù */
+            categories?: components["schemas"]["OffenderCategorySelectionDto"][];
             /** @description UUID địa bàn quản lý (areas.id) */
             areaId: string;
             /** @description UUID khu phố (neighborhoods.id) */
@@ -518,7 +692,7 @@ export interface components {
             extraData?: Record<string, never>;
             note?: string;
         };
-        UpdateSubjectDto: {
+        UpdateOffenderDto: {
             fullName?: string;
             aliases?: string;
             /** @enum {string} */
@@ -538,6 +712,8 @@ export interface components {
             /** @description Đường dẫn ảnh đã upload lên RustFS */
             avatarUrl?: string;
             categoryId?: string;
+            /** @description Thay thế toàn bộ danh sách diện (chọn một hoặc nhiều) */
+            categories?: components["schemas"]["OffenderCategorySelectionDto"][];
             areaId?: string;
             neighborhoodId?: string;
             /** @enum {string} */
@@ -549,7 +725,7 @@ export interface components {
             extraData?: Record<string, never>;
             note?: string;
         };
-        SoftDeleteSubjectDto: {
+        SoftDeleteOffenderDto: {
             /** @example Chuyển nơi cư trú */
             reason?: string;
         };
@@ -870,7 +1046,7 @@ export interface operations {
                 sort?: string;
                 /** @description Lọc theo loại tệp */
                 fileType?: "IMAGE" | "DOCUMENT" | "OTHER";
-                /** @description Lọc theo loại thực thể gắn kèm (vd: subjects) */
+                /** @description Lọc theo loại thực thể gắn kèm (vd: offenders) */
                 entityType?: string;
                 /** @description Lọc theo id thực thể gắn kèm */
                 entityId?: string;
@@ -903,7 +1079,7 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
-                    /** @example subjects */
+                    /** @example offenders */
                     entityType?: string;
                     /** Format: uuid */
                     entityId?: string;
@@ -1042,7 +1218,194 @@ export interface operations {
             };
         };
     };
-    SubjectsController_list: {
+    OffenderCategoriesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOffenderCategoryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOffenderCategoryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_softDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCategoryGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_reorderGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderCategoryGroupsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_updateGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCategoryGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffenderCategoriesController_softDeleteGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffendersController_list: {
         parameters: {
             query?: {
                 page?: number;
@@ -1055,6 +1418,8 @@ export interface operations {
                 sort?: string;
                 /** @description Lọc nhanh theo diện đối tượng */
                 categoryId?: string;
+                /** @description Lọc nhanh theo lựa chọn con của diện đặc thù */
+                categoryGroupId?: string;
                 /** @description Lọc nhanh theo địa bàn (xã) */
                 areaId?: string;
                 /** @description Lọc nhanh theo khu phố */
@@ -1081,7 +1446,7 @@ export interface operations {
             };
         };
     };
-    SubjectsController_create: {
+    OffendersController_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -1090,7 +1455,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateSubjectDto"];
+                "application/json": components["schemas"]["CreateOffenderDto"];
             };
         };
         responses: {
@@ -1102,24 +1467,7 @@ export interface operations {
             };
         };
     };
-    SubjectsController_listCategories: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    SubjectsController_getById: {
+    OffendersController_getById: {
         parameters: {
             query: {
                 includeDeleted: string;
@@ -1140,7 +1488,7 @@ export interface operations {
             };
         };
     };
-    SubjectsController_update: {
+    OffendersController_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -1151,7 +1499,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateSubjectDto"];
+                "application/json": components["schemas"]["UpdateOffenderDto"];
             };
         };
         responses: {
@@ -1163,7 +1511,7 @@ export interface operations {
             };
         };
     };
-    SubjectsController_uploadAvatar: {
+    OffendersController_uploadAvatar: {
         parameters: {
             query?: never;
             header?: never;
@@ -1189,7 +1537,7 @@ export interface operations {
             };
         };
     };
-    SubjectsController_softDelete: {
+    OffendersController_softDelete: {
         parameters: {
             query?: never;
             header?: never;
@@ -1200,7 +1548,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SoftDeleteSubjectDto"];
+                "application/json": components["schemas"]["SoftDeleteOffenderDto"];
             };
         };
         responses: {
@@ -1212,7 +1560,7 @@ export interface operations {
             };
         };
     };
-    SubjectsController_restore: {
+    OffendersController_restore: {
         parameters: {
             query?: never;
             header?: never;
