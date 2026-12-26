@@ -1,7 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuthStore, type AuthUser } from '@/core/auth';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { SubjectDetailPage } from '@/features/subjects/SubjectDetailPage';
+import { SubjectsListPage } from '@/features/subjects/SubjectsListPage';
 import { UsersListPage } from '@/features/users/UsersListPage';
 import { AppShell, type NavItem } from '@/layouts/AppShell';
 
@@ -11,6 +14,20 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Tổng quan',
     icon: 'chart',
     path: '/dashboard',
+    visible: () => true,
+  },
+  {
+    key: '/subjects',
+    label: 'Đối tượng',
+    icon: 'users',
+    path: '/subjects',
+    visible: () => true,
+  },
+  {
+    key: '/calendar',
+    label: 'Lịch',
+    icon: 'cal',
+    path: '/calendar',
     visible: () => true,
   },
   {
@@ -40,6 +57,14 @@ function RequireRole({
   return <>{children}</>;
 }
 
+function RequireSubjectsRead({ children }: { children: React.ReactNode }) {
+  const user = useAuthStore((state) => state.user);
+  const permissions = user?.permissions ?? [];
+  const allowed = !!user && (permissions.includes('subjects:read') || !!user.role);
+  if (!allowed) return <Navigate to="/dashboard" replace />;
+  return <>{children}</>;
+}
+
 export function App() {
   return (
     <Routes>
@@ -50,6 +75,40 @@ export function App() {
           <RequireAuth>
             <AppShell activeKey="/dashboard" items={NAV_ITEMS}>
               <DashboardPage />
+            </AppShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/subjects"
+        element={
+          <RequireAuth>
+            <RequireSubjectsRead>
+              <AppShell activeKey="/subjects" items={NAV_ITEMS}>
+                <SubjectsListPage />
+              </AppShell>
+            </RequireSubjectsRead>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/subjects/:id"
+        element={
+          <RequireAuth>
+            <RequireSubjectsRead>
+              <AppShell activeKey="/subjects" items={NAV_ITEMS}>
+                <SubjectDetailPage />
+              </AppShell>
+            </RequireSubjectsRead>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/calendar"
+        element={
+          <RequireAuth>
+            <AppShell activeKey="/calendar" items={NAV_ITEMS}>
+              <CalendarPage />
             </AppShell>
           </RequireAuth>
         }
