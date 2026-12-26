@@ -36,6 +36,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/officers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách cán bộ (role OFFICER, đang hoạt động) để chọn phụ trách hồ sơ */
+        get: operations["UsersController_listOfficers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{id}": {
         parameters: {
             query?: never;
@@ -686,7 +703,7 @@ export interface components {
             riskLevel: "THAP" | "TRUNG_BINH" | "CAO" | "DAC_BIET";
             /** @description UUID đơn vị quản lý */
             assignedUnitId?: string;
-            /** @description UUID cán bộ phụ trách */
+            /** @description UUID cán bộ phụ trách (user role OFFICER, đang hoạt động). Bỏ trống = mặc định cán bộ tạo */
             assignedOfficerId?: string;
             /** @description Dữ liệu mở rộng theo diện (vd: nhóm, đại diện khu phố) */
             extraData?: Record<string, never>;
@@ -721,7 +738,8 @@ export interface components {
             /** @enum {string} */
             riskLevel?: "THAP" | "TRUNG_BINH" | "CAO" | "DAC_BIET";
             assignedUnitId?: string;
-            assignedOfficerId?: string;
+            /** @description UUID cán bộ phụ trách (user role OFFICER, đang hoạt động); null để bỏ gán */
+            assignedOfficerId?: Record<string, never> | null;
             extraData?: Record<string, never>;
             note?: string;
         };
@@ -845,6 +863,23 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UsersController_listOfficers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -113,7 +113,8 @@ export interface OffenderPayload {
   neighborhoodId: string;
   riskLevel?: RiskLevel;
   assignedUnitId?: string;
-  assignedOfficerId?: string;
+  /** `null` để bỏ gán cán bộ phụ trách; bỏ trống khi tạo = mặc định cán bộ tạo */
+  assignedOfficerId?: string | null;
   extraData?: Record<string, unknown>;
   note?: string;
 }
@@ -122,10 +123,7 @@ export type OffenderListParams = Record<string, string | number | boolean | unde
 
 const BASE = '/api/v1/offenders';
 
-export function useOffendersList(
-  params: OffenderListParams,
-  options?: { enabled?: boolean },
-) {
+export function useOffendersList(params: OffenderListParams, options?: { enabled?: boolean }) {
   return useApiQuery<PaginatedResponse<Offender>>(
     ['offenders', 'list', params],
     () => httpClient.getList<Offender>(BASE, params),
@@ -230,10 +228,9 @@ export function useSoftDeleteCategoryGroup() {
 export function useReorderCategoryGroups() {
   return useApiMutation<OffenderCategoryGroup[], { categoryId: string; groupIds: string[] }>(
     ({ categoryId, groupIds }) =>
-      httpClient.patch<OffenderCategoryGroup[]>(
-        `${BASE}/categories/${categoryId}/groups/reorder`,
-        { groupIds },
-      ),
+      httpClient.patch<OffenderCategoryGroup[]>(`${BASE}/categories/${categoryId}/groups/reorder`, {
+        groupIds,
+      }),
     { onSuccess: () => void invalidateQueries([['offenders', 'categories']]) },
   );
 }
@@ -249,10 +246,7 @@ export function useAreas() {
 export function useNeighborhoods(areaId?: string) {
   return useApiQuery<Neighborhood[]>(
     ['areas', 'neighborhoods', areaId],
-    () =>
-      httpClient
-        .get<Area>(`/api/v1/areas/${areaId}`)
-        .then((area) => area.neighborhoods ?? []),
+    () => httpClient.get<Area>(`/api/v1/areas/${areaId}`).then((area) => area.neighborhoods ?? []),
     { enabled: !!areaId },
   );
 }
@@ -264,14 +258,14 @@ export interface AssignableOfficer {
   position: string | null;
 }
 
-/** Danh sách cán bộ để gán vào hồ sơ (chỉ người có quyền users:read mới gọi). */
-export function useUsersForAssign(enabled: boolean) {
+/**
+ * Danh sách cán bộ (role OFFICER, đang hoạt động) để chọn cán bộ phụ trách hồ sơ.
+ * Dùng endpoint chuyên dụng `GET /api/v1/users/officers` — không cần quyền users:read.
+ */
+export function useOfficersForAssign(enabled: boolean) {
   return useApiQuery<AssignableOfficer[]>(
-    ['users', 'assignable'],
-    () =>
-      httpClient
-        .getList<AssignableOfficer>('/api/v1/users', { limit: 100, role: 'OFFICER', isActive: true })
-        .then((res) => res.items),
+    ['users', 'officers'],
+    () => httpClient.get<AssignableOfficer[]>('/api/v1/users/officers'),
     { enabled },
   );
 }
@@ -299,9 +293,12 @@ export function useSoftDeleteOffender() {
 }
 
 export function useRestoreOffender() {
-  return useApiMutation<Offender, string>((id) => httpClient.patch<Offender>(`${BASE}/${id}/restore`), {
-    onSuccess: () => void invalidateQueries([['offenders']]),
-  });
+  return useApiMutation<Offender, string>(
+    (id) => httpClient.patch<Offender>(`${BASE}/${id}/restore`),
+    {
+      onSuccess: () => void invalidateQueries([['offenders']]),
+    },
+  );
 }
 
 export function useUploadOffenderAvatar() {

@@ -8,9 +8,9 @@ import {
   useCreateOffender,
   useNeighborhoods,
   useOffenderCategories,
+  useOfficersForAssign,
   useUpdateOffender,
   useUploadOffenderAvatar,
-  useUsersForAssign,
   type Offender,
 } from './offenders.api';
 import {
@@ -134,12 +134,14 @@ function formFromOffender(offender: Offender | null): FormState {
 /** Modal thêm/sửa hồ sơ đối tượng theo bản mẫu cadk-source, nối API /offenders + /areas + /media-files. */
 export function OffenderFormModal({ open, offender, onClose, onSaved }: OffenderFormModalProps) {
   const isEdit = !!offender;
-  const permissions = useAuthStore((state) => state.user?.permissions) ?? [];
-  const canAssign = permissions.includes('users:read');
+  const currentUser = useAuthStore((state) => state.user);
+  const permissions = currentUser?.permissions ?? [];
+  const canEditOfficer = permissions.includes('offenders:update');
 
   const { data: categories = [] } = useOffenderCategories();
   const { data: areas = [] } = useAreas();
-  const { data: officers = [] } = useUsersForAssign(canAssign && open);
+  // Khi sửa hồ sơ mới tải danh sách cán bộ (role OFFICER) để chọn cán bộ phụ trách.
+  const { data: officers = [] } = useOfficersForAssign(canEditOfficer && open && isEdit);
 
   const createOffender = useCreateOffender();
   const updateOffender = useUpdateOffender();
@@ -158,9 +160,7 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
     setPrevOffender(offender);
     if (open) {
       setForm(
-        offender
-          ? formFromOffender(offender)
-          : { ...EMPTY_FORM, areaId: areas[0]?.id ?? '' },
+        offender ? formFromOffender(offender) : { ...EMPTY_FORM, areaId: areas[0]?.id ?? '' },
       );
       setAvatarFile(null);
     }
@@ -175,8 +175,7 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
   const effectiveAreaId = form.areaId || areas[0]?.id || '';
   const effectiveArea = areas.find((area) => area.id === effectiveAreaId) ?? null;
   const { data: neighborhoods = [] } = useNeighborhoods(effectiveAreaId);
-  const effectiveNeighborhoodId =
-    form.neighborhoodId || neighborhoods[0]?.id || '';
+  const effectiveNeighborhoodId = form.neighborhoodId || neighborhoods[0]?.id || '';
 
   // Đổi địa bàn → gọi API lấy khu phố thuộc địa bàn mới và chọn lại khu phố đầu tiên.
   const handleAreaChange = (areaId: string) => {
@@ -274,7 +273,13 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
       areaId: effectiveAreaId,
       neighborhoodId: effectiveNeighborhoodId,
       riskLevel: form.riskLevel,
-      assignedOfficerId: canAssign ? form.assignedOfficerId || undefined : undefined,
+      // Khi tạo mới: bỏ trống -> backend mặc định cán bộ tạo chính là cán bộ phụ trách.
+      // Khi sửa: gửi id đã chọn, hoặc null để bỏ gán.
+      assignedOfficerId: isEdit
+        ? canEditOfficer
+          ? form.assignedOfficerId || null
+          : undefined
+        : undefined,
       extraData,
       note: form.note.trim() || undefined,
     };
@@ -388,7 +393,10 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
       <div className="grid2">
         <label className="fld">
           <span>Địa bàn (xã)</span>
-          <select value={effectiveAreaId} onChange={(event) => handleAreaChange(event.target.value)}>
+          <select
+            value={effectiveAreaId}
+            onChange={(event) => handleAreaChange(event.target.value)}
+          >
             {areas.map((area) => (
               <option key={area.id} value={area.id}>
                 {area.name}
@@ -478,18 +486,26 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
       <div className="grid2">
         <label className="fld">
           <span>Cán bộ phụ trách</span>
-          <select
-            value={form.assignedOfficerId}
-            disabled={!canAssign}
-            onChange={(event) => setField('assignedOfficerId', event.target.value)}
-          >
-            <option value="">— Chưa giao —</option>
-            {officers.map((officer) => (
-              <option key={officer.id} value={officer.id}>
-                {officer.fullName}
-              </option>
-            ))}
-          </select>
+          {isEdit ? (
+            <select
+              value={form.assignedOfficerId}
+              disabled={!canEditOfficer}
+              onChange={(event) => setField('assignedOfficerId', event.target.value)}
+            >
+              <option value="">— Chưa giao —</option>
+              {officers.map((officer) => (
+                <option key={officer.id} value={officer.id}>
+                  {officer.fullName}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              value={currentUser?.fullName ?? ''}
+              disabled
+              title="Hồ sơ mới mặc định do cán bộ tạo phụ trách"
+            />
+          )}
         </label>
         <label className="fld">
           <span>Ảnh chân dung</span>
@@ -505,11 +521,17 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
       <div className="grid2">
         <label className="fld">
           <span>Họ tên</span>
-          <input value={form.repName} onChange={(event) => setField('repName', event.target.value)} />
+          <input
+            value={form.repName}
+            onChange={(event) => setField('repName', event.target.value)}
+          />
         </label>
         <label className="fld">
           <span>Chức vụ</span>
-          <input value={form.repRole} onChange={(event) => setField('repRole', event.target.value)} />
+          <input
+            value={form.repRole}
+            onChange={(event) => setField('repRole', event.target.value)}
+          />
         </label>
         <label className="fld">
           <span>Số điện thoại</span>
@@ -576,7 +598,8 @@ export function OffenderFormModal({ open, offender, onClose, onSaved }: Offender
         </label>
       </div>
       <p className="hint2">
-        Giới tính hiển thị: {GENDER_LABELS[form.gender]}. Hồ sơ mới được cấp mã tự động (DT-YYYY-xxxx).
+        Giới tính hiển thị: {GENDER_LABELS[form.gender]}. Hồ sơ mới được cấp mã tự động
+        (DT-YYYY-xxxx).
       </p>
     </AppModal>
   );
