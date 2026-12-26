@@ -283,6 +283,9 @@ main{padding:16px 12px 100px;overflow-x:clip}
 .dlg textarea,.dlg select{width:100%}
 .note a{color:inherit;font-weight:600;text-decoration:underline}
 *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+/* AntD đo vị trí popup (Select/DatePicker/Tooltip…) bằng getBoundingClientRect sau khi đổi inset;
+   rule transition-duration toàn cục ở trên khiến phép đo dính giữa transition -> popup bị đẩy ra ngoài viewport. */
+.ant-select-dropdown,.ant-picker-dropdown,.ant-tooltip,.ant-popover,.ant-dropdown,.ant-message-notice,.ant-notification-notice{transition:none!important}
 
 /* ---- bản lite giai đoạn 1: gọn, bỏ hiệu ứng thừa ---- */
 .filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
