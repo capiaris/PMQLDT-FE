@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import logo from '@/assets/logo.png';
-import { useAuthStore } from '@/core/auth';
+import { isTokenExpired, useAuthStore } from '@/core/auth';
 import { ApiClientError } from '@/core/http';
 import { notifier } from '@/core/notify';
 import { AppSvgIcon } from '@/ui';
@@ -29,6 +29,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const accessTokenExpiresAt = useAuthStore((state) => state.accessTokenExpiresAt);
+  const clearSession = useAuthStore((state) => state.clearSession);
   const user = useAuthStore((state) => state.user);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -37,10 +39,15 @@ export function LoginPage() {
 
   const quickAccounts = readQuickAccounts();
 
-  // Đã đăng nhập thì vào thẳng trang chính theo role.
+  // Đã đăng nhập thì vào thẳng trang chính theo role; token quá hạn thì xoá session.
   useEffect(() => {
-    if (accessToken && user) navigate(homeForRole(user.role), { replace: true });
-  }, [accessToken, user, navigate]);
+    if (!accessToken) return;
+    if (isTokenExpired(accessTokenExpiresAt)) {
+      clearSession();
+      return;
+    }
+    if (user) navigate(homeForRole(user.role), { replace: true });
+  }, [accessToken, accessTokenExpiresAt, user, clearSession, navigate]);
 
   const doLogin = async (u: string, p: string) => {
     const account = u.trim();

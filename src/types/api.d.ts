@@ -607,6 +607,40 @@ export interface paths {
         patch: operations["SchedulesController_update"];
         trace?: never;
     };
+    "/api/v1/schedules/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Chỉ huy / lãnh đạo duyệt lịch đang chờ duyệt */
+        patch: operations["SchedulesController_approve"];
+        trace?: never;
+    };
+    "/api/v1/schedules/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Chỉ huy / lãnh đạo từ chối lịch đang chờ duyệt */
+        patch: operations["SchedulesController_reject"];
+        trace?: never;
+    };
     "/api/v1/schedules/{id}/soft-delete": {
         parameters: {
             query?: never;
@@ -892,7 +926,7 @@ export interface components {
             location?: string;
             note?: string;
             /** @enum {string} */
-            status?: "PENDING" | "PLANNED" | "DONE" | "CANCELLED";
+            status?: "PENDING" | "PLANNED" | "REJECTED" | "DONE" | "CANCELLED";
         };
         ApiMetaDto: {
             total: number;
@@ -1787,7 +1821,7 @@ export interface operations {
                 monthKey?: string;
                 offenderId?: string;
                 officerId?: string;
-                status?: "PENDING" | "PLANNED" | "DONE" | "CANCELLED";
+                status?: "PENDING" | "PLANNED" | "REJECTED" | "DONE" | "CANCELLED";
                 fromDate?: string;
                 toDate?: string;
                 page?: number;
@@ -1889,6 +1923,44 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateScheduleDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

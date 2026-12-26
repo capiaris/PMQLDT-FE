@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { useAuthStore, type AuthUser } from '@/core/auth';
+import { isTokenExpired, expireSession, useAuthStore, type AuthUser } from '@/core/auth';
+import { useTokenCheck } from '@/features/auth/use-token-check';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -41,7 +43,25 @@ const NAV_ITEMS: NavItem[] = [
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const accessToken = useAuthStore((state) => state.accessToken);
-  if (!accessToken) return <Navigate to="/login" replace />;
+  const accessTokenExpiresAt = useAuthStore((state) => state.accessTokenExpiresAt);
+  const clearSession = useAuthStore((state) => state.clearSession);
+
+  // Không có token -> login. Có token nhưng quá hạn (mặc định 1 giờ) -> xoá session + về login.
+  const expired = !!accessToken && isTokenExpired(accessTokenExpiresAt);
+  useEffect(() => {
+    if (expired) clearSession();
+  }, [expired, clearSession]);
+
+  // Hẹn giờ tới thời điểm token hết hạn để tự đăng xuất dù không điều hướng lại.
+  useEffect(() => {
+    if (!accessToken || !accessTokenExpiresAt || expired) return;
+    const remaining = new Date(accessTokenExpiresAt).getTime() - Date.now();
+    if (!Number.isFinite(remaining) || remaining <= 0) return;
+    const timer = window.setTimeout(() => expireSession(), remaining);
+    return () => window.clearTimeout(timer);
+  }, [accessToken, accessTokenExpiresAt, expired]);
+
+  if (!accessToken || expired) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
@@ -66,6 +86,8 @@ function RequireOffendersRead({ children }: { children: React.ReactNode }) {
 }
 
 export function App() {
+  useTokenCheck();
+
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

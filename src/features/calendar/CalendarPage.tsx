@@ -5,7 +5,7 @@ import { notifier } from '@/core/notify';
 import { RISK_LEVELS } from '@/features/offenders/offenders.constants';
 import { avatarHue, avatarText } from '@/layouts/avatar';
 import { AppModal, AppSvgIcon } from '@/ui';
-import { useSchedulesList, useSoftDeleteSchedule } from './calendar.api';
+import { useReviewSchedule, useSchedulesList, useSoftDeleteSchedule } from './calendar.api';
 import {
   SCHEDULE_STATUS,
   type CareSchedule,
@@ -18,6 +18,7 @@ import {
   formatVnDate,
   formatVnDateShort,
   monthKeyOf,
+  pendingApprovals,
   sessionTimeRange,
   todayIso,
   WEEKDAYS,
@@ -47,12 +48,15 @@ function scheduleArea(schedule: CareSchedule): string {
   return [schedule.neighborhoodName, schedule.areaName].filter(Boolean).join(', ') || '—';
 }
 
-/** Trang Lịch cảm hoá nối API `/schedules`: lưới tháng, nhắc việc, danh sách buổi và popup xếp lịch. */
+/** Trang Lịch cảm hoá nối API `/schedules`: lưới tháng, nhắc việc / lịch cần duyệt, danh sách buổi và popup xếp lịch. */
 export function CalendarPage() {
   const user = useAuthStore((state) => state.user);
   const permissions = user?.permissions ?? [];
   const canCreate = permissions.includes('schedules:create');
   const canDelete = permissions.includes('schedules:delete');
+  const canApprove = permissions.includes('schedules:approve');
+  /** Lãnh đạo / chỉ huy: cột phải thay "Nhắc việc" bằng "Lịch cần duyệt". */
+  const isCommander = user?.role === 'COMMANDER';
 
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -63,6 +67,7 @@ export function CalendarPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createDate, setCreateDate] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   const today = todayIso();
   const monthKey = monthKeyOf(month.year, month.month);
@@ -71,10 +76,13 @@ export function CalendarPage() {
   const sessions = useMemo(() => scheduleData?.items ?? [], [scheduleData]);
 
   const deleteMutation = useSoftDeleteSchedule();
+  const approveMutation = useReviewSchedule('approve');
+  const rejectMutation = useReviewSchedule('reject');
 
   const cells = useMemo(() => buildMonthGrid(month.year, month.month), [month]);
   const reminders = useMemo(() => buildReminders(sessions), [sessions]);
   const due = useMemo(() => dueSessions(sessions), [sessions]);
+  const approvals = useMemo(() => pendingApprovals(sessions), [sessions]);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CareSchedule[]>();
@@ -140,6 +148,27 @@ export function CalendarPage() {
     }
   };
 
+  const handleReview = async (session: CareSchedule, decision: 'approve' | 'reject') => {
+    setReviewingId(session.id);
+    try {
+      await (decision === 'approve' ? approveMutation : rejectMutation).mutateAsync(session.id);
+      notifier.success(
+        decision === 'approve'
+          ? `Đã duyệt lịch của ${session.offenderName} ngày ${formatVnDate(session.date)}.`
+          : `Đã không duyệt lịch của ${session.offenderName} ngày ${formatVnDate(session.date)}.`,
+      );
+      setActiveSession(null);
+    } catch (error) {
+      notifier.error(
+        error instanceof ApiClientError
+          ? error.message
+          : 'Không thể xử lý duyệt lịch, vui lòng thử lại.',
+      );
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
   const renderDayModal = () => {
     if (!selectedDate) return null;
     const list = eventsByDate.get(selectedDate) ?? [];
@@ -178,6 +207,7 @@ export function CalendarPage() {
   const renderSessionModal = () => {
     if (!activeSession) return null;
     const x = activeSession;
+    const isPending = x.status === 'PENDING';
     return (
       <AppModal
         open
@@ -196,6 +226,8 @@ export function CalendarPage() {
         </p>
         <p className="cur">
           Cán bộ phụ trách: <b>{x.officerName ?? '—'}</b>
+          <br />
+          Cán bộ lên lịch: <b>{x.createdByName ?? x.officerName ?? '—'}</b>
           {x.offenderCode ? (
             <>
               <br />
@@ -216,7 +248,30 @@ export function CalendarPage() {
           ) : null}
         </p>
         <div className="acts" style={{ justifyContent: 'flex-start' }}>
-          {canDelete && x.status !== 'CANCELLED' ? (
+          {canApprove && isPending ? (
+            <>
+              <button
+                type="button"
+                className="btn ok"
+                onClick={() => void handleReview(x, 'approve')}
+                disabled={reviewingId === x.id}
+              >
+                <AppSvgIcon name="check" />
+                {reviewingId === x.id ? 'Đang xử lý...' : 'Duyệt'}
+              </button>
+              <button
+                type="button"
+                className="btn no"
+                onClick={() => void handleReview(x, 'reject')}
+                disabled={reviewingId === x.id}
+              >
+                {reviewingId === x.id ? 'Đang xử lý...' : 'Không duyệt'}
+              </button>
+            </>
+          ) : null}
+          {canDelete &&
+          x.status !== 'CANCELLED' &&
+          (!(x.status === 'PLANNED' || x.status === 'DONE') || canApprove) ? (
             <button
               type="button"
               className="btn pri"
@@ -237,7 +292,10 @@ export function CalendarPage() {
         <div>
           <h1>Lịch cảm hoá</h1>
           <p>
-            Hôm nay {formatVnDate(today)} · {reminders.length} nhắc việc
+            Hôm nay {formatVnDate(today)} ·{' '}
+            {isCommander
+              ? `${approvals.length} lịch cần duyệt`
+              : `${reminders.length} nhắc việc`}
           </p>
         </div>
         <div className="acts">
@@ -341,31 +399,74 @@ export function CalendarPage() {
           </div>
         </div>
 
-        <div className="card">
-          <h3>Nhắc việc</h3>
-          {reminders.length === 0 ? (
-            <div className="empty">Không có việc cần nhắc</div>
-          ) : (
-            reminders.map((r, index) => (
-              <div className="item" key={`${r.title}-${index}`}>
-                <span className="bell" style={{ ['--c' as string]: r.color }}>
-                  <AppSvgIcon name="bell" />
-                </span>
-                <div>
-                  <b>{r.title}</b>
-                  <small>{r.subtitle}</small>
+        {isCommander ? (
+          <div className="card">
+            <h3>Lịch cần duyệt ({approvals.length})</h3>
+            {approvals.length === 0 ? (
+              <div className="empty">Không có lịch chờ duyệt</div>
+            ) : (
+              approvals.map((x) => (
+                <div className="item" key={x.id}>
+                  <span className="bell" style={{ ['--c' as string]: SCHEDULE_STATUS.PENDING.color }}>
+                    <AppSvgIcon name="cal" />
+                  </span>
+                  <div>
+                    <b>{x.offenderName}</b>
+                    <small>
+                      {formatVnDate(x.date)} · {x.startTime}
+                    </small>
+                    <small>Cán bộ lên lịch: {x.createdByName ?? x.officerName ?? '—'}</small>
+                  </div>
+                  <div className="acts" style={{ flex: 'none', flexWrap: 'nowrap' }}>
+                    <button
+                      type="button"
+                      className="btn ok sm"
+                      onClick={() => void handleReview(x, 'approve')}
+                      disabled={reviewingId === x.id}
+                      aria-label="Duyệt"
+                    >
+                      <AppSvgIcon name="check" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn no sm"
+                      onClick={() => void handleReview(x, 'reject')}
+                      disabled={reviewingId === x.id}
+                      aria-label="Không duyệt"
+                    >
+                      ✕
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))
-          )}
-        </div>
+              ))
+            )}
+          </div>
+        ) : (
+          <div className="card">
+            <h3>Nhắc việc</h3>
+            {reminders.length === 0 ? (
+              <div className="empty">Không có việc cần nhắc</div>
+            ) : (
+              reminders.map((r, index) => (
+                <div className="item" key={`${r.title}-${index}`}>
+                  <span className="bell" style={{ ['--c' as string]: r.color }}>
+                    <AppSvgIcon name="bell" />
+                  </span>
+                  <div>
+                    <b>{r.title}</b>
+                    <small>{r.subtitle}</small>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
         <h3>Phiên cảm hoá trong tháng</h3>
         <p className="hint2">
-          Danh sách phiên của tháng {month.month + 1}/{month.year} — dùng để đối chiếu nhanh với
-          lịch phía trên.
+          Danh sách phiên của tháng {month.month + 1}/{month.year}
         </p>
         <table>
           <thead>
@@ -373,6 +474,7 @@ export function CalendarPage() {
               <th>Đối tượng</th>
               <th>Ngày</th>
               <th>Giờ</th>
+              <th className="hide-m">Cán bộ lên lịch</th>
               <th className="hide-m">Địa bàn</th>
               <th>Mức</th>
               <th>Trạng thái</th>
@@ -381,13 +483,13 @@ export function CalendarPage() {
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={7}>
                   <div className="empty">Đang tải lịch cảm hoá...</div>
                 </td>
               </tr>
             ) : sessions.length === 0 ? (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={7}>
                   <div className="empty">Không có phiên nào trong tháng này</div>
                 </td>
               </tr>
@@ -418,6 +520,7 @@ export function CalendarPage() {
                     </td>
                     <td>{formatVnDateShort(x.date)}</td>
                     <td>{sessionTimeRange(x)}</td>
+                    <td className="hide-m">{x.createdByName ?? x.officerName ?? '—'}</td>
                     <td className="hide-m">{scheduleArea(x)}</td>
                     <td>
                       <RiskTag level={x.offenderRiskLevel} />

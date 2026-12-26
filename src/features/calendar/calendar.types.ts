@@ -1,7 +1,7 @@
 import type { RiskLevel } from '@/features/offenders/offenders.constants';
 
 /** Trạng thái một buổi lịch cảm hoá (đồng bộ enum ScheduleStatus backend). */
-export type ScheduleStatus = 'PENDING' | 'PLANNED' | 'DONE' | 'CANCELLED';
+export type ScheduleStatus = 'PENDING' | 'PLANNED' | 'REJECTED' | 'DONE' | 'CANCELLED';
 
 /** Một buổi lịch cảm hoá trả về từ API `/schedules`. */
 export interface CareSchedule {
@@ -13,6 +13,8 @@ export interface CareSchedule {
   officerId: string;
   officerName: string | null;
   createdById: string;
+  /** Tên cán bộ lên lịch (người tạo bản ghi). */
+  createdByName: string | null;
   /** YYYY-MM */
   monthKey: string;
   /** YYYY-MM-DD */
@@ -57,7 +59,8 @@ export interface StatusMeta {
 
 export const SCHEDULE_STATUS: Record<ScheduleStatus, StatusMeta> = {
   PENDING: { label: 'Chờ duyệt', color: '#e99a2c' },
-  PLANNED: { label: 'Đã xếp lịch', color: '#3d7bea' },
+  PLANNED: { label: 'Đã duyệt', color: '#3d7bea' },
+  REJECTED: { label: 'Không duyệt', color: '#e5566a' },
   DONE: { label: 'Hoàn thành', color: '#1fa97a' },
   CANCELLED: { label: 'Đã huỷ', color: '#8a94a6' },
 };

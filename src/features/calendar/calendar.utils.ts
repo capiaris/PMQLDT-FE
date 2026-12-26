@@ -108,6 +108,16 @@ export function dueSessions(sessions: CareSchedule[]): CareSchedule[] {
     .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
 }
 
+/**
+ * Lịch cần duyệt (dành cho chỉ huy / lãnh đạo): các buổi do cán bộ lên lịch
+ * đang chờ duyệt (PENDING), sắp xếp theo ngày rồi giờ.
+ */
+export function pendingApprovals(sessions: CareSchedule[]): CareSchedule[] {
+  return sessions
+    .filter((x) => x.status === 'PENDING')
+    .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+}
+
 export function isValidTime(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }

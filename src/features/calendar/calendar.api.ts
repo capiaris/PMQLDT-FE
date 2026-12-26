@@ -61,3 +61,15 @@ export function useSoftDeleteSchedule() {
     },
   );
 }
+
+/** Chỉ huy / lãnh đạo duyệt (APPROVE) hoặc từ chối (REJECT) lịch đang chờ duyệt. */
+export function useReviewSchedule(decision: 'approve' | 'reject') {
+  return useApiMutation<CareSchedule, string>(
+    (id) => httpClient.patch<CareSchedule>(`${BASE}/${id}/${decision}`),
+    {
+      onSuccess: () => {
+        void invalidateQueries([['schedules']]);
+      },
+    },
+  );
+}

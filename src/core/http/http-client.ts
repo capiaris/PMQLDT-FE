@@ -164,5 +164,19 @@ export const httpClient = {
     }
   },
 
+  /** Logout: gửi kèm Bearer hiện tại để backend blacklist access token + thu hồi refresh. */
+  async logout(refreshToken?: string | null): Promise<void> {
+    const accessToken = authBridge?.getAccessToken();
+    try {
+      await axiosInstance.post(
+        '/api/v1/auth/logout',
+        refreshToken ? { refreshToken } : {},
+        accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+      );
+    } catch {
+      // Logout idempotent — bỏ qua lỗi mạng, FE vẫn xoá session.
+    }
+  },
+
   raw: axiosInstance,
 };

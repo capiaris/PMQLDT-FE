@@ -65,12 +65,16 @@ export async function fetchMeApi(): Promise<AuthUser> {
 }
 
 export async function logoutApi(refreshToken?: string | null): Promise<void> {
-  try {
-    await httpClient.post<{ loggedOut: boolean }>(
-      '/api/v1/auth/logout',
-      refreshToken ? { refreshToken } : {},
-    );
-  } catch {
-    // Logout idempotent — bỏ qua lỗi mạng, FE vẫn xoá session.
-  }
+  await httpClient.logout(refreshToken);
+}
+
+export interface TokenCheckResponse {
+  valid: boolean;
+  reason?: 'INVALID' | 'EXPIRED' | 'BLACKLISTED' | 'SESSION_EXPIRED';
+  expiresAt?: string;
+}
+
+/** POST /api/v1/auth/check — public, trả { valid, reason?, expiresAt? } (không throw 401). */
+export async function checkTokenApi(): Promise<TokenCheckResponse> {
+  return httpClient.post<TokenCheckResponse>('/api/v1/auth/check');
 }
