@@ -1,34 +1,31 @@
 import { useMemo, useState } from 'react';
+import { useAuthStore } from '@/core/auth';
+import { ApiClientError } from '@/core/http';
 import { notifier } from '@/core/notify';
+import { RISK_LEVELS } from '@/features/offenders/offenders.constants';
 import { avatarHue, avatarText } from '@/layouts/avatar';
 import { AppModal, AppSvgIcon } from '@/ui';
+import { useSchedulesList, useSoftDeleteSchedule } from './calendar.api';
 import {
-  buildMockSessions,
+  SCHEDULE_STATUS,
+  type CareSchedule,
+  type ScheduleStatus,
+} from './calendar.types';
+import {
   buildMonthGrid,
   buildReminders,
   dueSessions,
   formatVnDate,
   formatVnDateShort,
-  MOCK_SUBJECTS,
+  monthKeyOf,
+  sessionTimeRange,
   todayIso,
   WEEKDAYS,
-  type MockSubject,
-} from './calendar.mock';
-import {
-  RISK_LEVEL_LABELS,
-  SESSION_STATUS,
-  type CareSession,
-  type SessionStatus,
-} from './calendar.types';
+} from './calendar.utils';
+import { ScheduleCreateModal } from './ScheduleCreateModal';
 
-const LEVEL_COLORS: Record<MockSubject['riskLevel'], string> = {
-  high: '#e5566a',
-  mid: '#e99a2c',
-  low: '#1fa97a',
-};
-
-function StatusTag({ status }: { status: SessionStatus }) {
-  const meta = SESSION_STATUS[status];
+function StatusTag({ status }: { status: ScheduleStatus }) {
+  const meta = SCHEDULE_STATUS[status];
   return (
     <span className="tag" style={{ ['--c' as string]: meta.color }}>
       {meta.label}
@@ -36,38 +33,61 @@ function StatusTag({ status }: { status: SessionStatus }) {
   );
 }
 
-function riskTag(level: MockSubject['riskLevel']) {
+function RiskTag({ level }: { level: CareSchedule['offenderRiskLevel'] }) {
+  if (!level) return <>—</>;
+  const meta = RISK_LEVELS[level];
   return (
-    <span className="tag" style={{ ['--c' as string]: LEVEL_COLORS[level] }}>
-      {RISK_LEVEL_LABELS[level]}
+    <span className="tag" style={{ ['--c' as string]: meta.color }}>
+      {meta.label}
     </span>
   );
 }
 
-/** Trang Lịch cảm hoá theo bản mẫu CADK (dữ liệu mẫu, API cảm hoá sẽ nối sau). */
+function scheduleArea(schedule: CareSchedule): string {
+  return [schedule.neighborhoodName, schedule.areaName].filter(Boolean).join(', ') || '—';
+}
+
+/** Trang Lịch cảm hoá nối API `/schedules`: lưới tháng, nhắc việc, danh sách buổi và popup xếp lịch. */
 export function CalendarPage() {
+  const user = useAuthStore((state) => state.user);
+  const permissions = user?.permissions ?? [];
+  const canCreate = permissions.includes('schedules:create');
+  const canDelete = permissions.includes('schedules:delete');
+
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
-  const [sessions] = useState<CareSession[]>(() => buildMockSessions());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [activeSession, setActiveSession] = useState<CareSession | null>(null);
+  const [activeSession, setActiveSession] = useState<CareSchedule | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createDate, setCreateDate] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const today = todayIso();
+  const monthKey = monthKeyOf(month.year, month.month);
+
+  const { data: scheduleData, isLoading } = useSchedulesList({ monthKey, limit: 100 });
+  const sessions = useMemo(() => scheduleData?.items ?? [], [scheduleData]);
+
+  const deleteMutation = useSoftDeleteSchedule();
+
   const cells = useMemo(() => buildMonthGrid(month.year, month.month), [month]);
-  const reminders = useMemo(() => buildReminders(sessions, MOCK_SUBJECTS), [sessions]);
+  const reminders = useMemo(() => buildReminders(sessions), [sessions]);
   const due = useMemo(() => dueSessions(sessions), [sessions]);
 
   const eventsByDate = useMemo(() => {
-    const map = new Map<string, CareSession[]>();
+    const map = new Map<string, CareSchedule[]>();
     sessions
-      .filter((x) => x.status !== 'cancel')
+      .filter((x) => x.status !== 'CANCELLED')
       .forEach((x) => {
         const list = map.get(x.date) ?? [];
         list.push(x);
         map.set(x.date, list);
       });
+    for (const list of map.values()) {
+      list.sort((a, b) => a.startTime.localeCompare(b.startTime));
+    }
     return map;
   }, [sessions]);
 
@@ -78,29 +98,46 @@ export function CalendarPage() {
     });
   };
 
-  const handleDayClick = (iso: string) => {
-    const list = eventsByDate.get(iso) ?? [];
-    if (list.length > 0) {
-      setSelectedDate(iso);
+  const openCreateModal = (date: string | null = null) => {
+    if (!canCreate) {
+      notifier.warning('Bạn không có quyền xếp lịch cảm hoá.');
       return;
     }
-    if (iso >= today) {
-      notifier.info(`Chưa có lịch ngày ${formatVnDate(iso)}. Chức năng lên lịch sẽ nối API sau.`);
+    setCreateDate(date);
+    setCreateOpen(true);
+  };
+
+  const handleDayClick = (cell: { iso: string; inMonth: boolean }) => {
+    const list = eventsByDate.get(cell.iso) ?? [];
+    if (list.length > 0) {
+      setSelectedDate(cell.iso);
+      return;
     }
+    if (!cell.inMonth) return;
+    if (cell.iso < today) {
+      notifier.info(`Ngày ${formatVnDate(cell.iso)} đã qua.`);
+      return;
+    }
+    if (!canCreate) {
+      notifier.info(`Chưa có lịch ngày ${formatVnDate(cell.iso)}.`);
+      return;
+    }
+    openCreateModal(cell.iso);
   };
 
-  const handleCreateSchedule = () => {
-    notifier.info('Chức năng Xếp lịch tháng sẽ nối API cảm hoá sau.');
-  };
-
-  const handleSubmitResult = (session: CareSession) => {
-    setActiveSession(null);
-    notifier.info(`Nộp minh chứng cho ${session.subjectName} — sẽ nối API cảm hoá sau.`);
-  };
-
-  const handleMove = (session: CareSession) => {
-    setActiveSession(null);
-    notifier.info(`Dời lịch cho ${session.subjectName} — sẽ nối API cảm hoá sau.`);
+  const handleDeleteSession = async (session: CareSchedule) => {
+    setDeletingId(session.id);
+    try {
+      await deleteMutation.mutateAsync(session.id);
+      notifier.success(`Đã huỷ lịch của ${session.offenderName} ngày ${formatVnDate(session.date)}.`);
+      setActiveSession(null);
+    } catch (error) {
+      notifier.error(
+        error instanceof ApiClientError ? error.message : 'Không thể huỷ lịch, vui lòng thử lại.',
+      );
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const renderDayModal = () => {
@@ -119,7 +156,7 @@ export function CalendarPage() {
             key={x.id}
             type="button"
             className="item"
-            style={{ width: '100%', textAlign: 'left' }}
+            style={{ width: '100%', textAlign: 'left', background: 'none', border: 0 }}
             onClick={() => {
               setSelectedDate(null);
               setActiveSession(x);
@@ -127,9 +164,9 @@ export function CalendarPage() {
           >
             <div>
               <b>
-                {x.time} · {x.subjectName}
+                {sessionTimeRange(x)} · {x.offenderName}
               </b>
-              <small>{x.area}</small>
+              <small>{scheduleArea(x)}</small>
             </div>
             <StatusTag status={x.status} />
           </button>
@@ -141,57 +178,55 @@ export function CalendarPage() {
   const renderSessionModal = () => {
     if (!activeSession) return null;
     const x = activeSession;
-    const subject = MOCK_SUBJECTS.find((s) => s.id === x.subjectId);
-    const future = x.status === 'planned' && x.date > today && !x.pendingMove;
-    const dueNow =
-      (x.status === 'planned' && x.date <= today) ||
-      x.status === 'result_back' ||
-      x.status === 'result_wait';
-    const level = subject?.riskLevel ?? x.riskLevel;
     return (
       <AppModal
         open
-        title={x.subjectName}
+        title={x.offenderName}
         onClose={() => setActiveSession(null)}
         footer={null}
         width={520}
       >
         <p className="cur">
           <b>
-            {formatVnDate(x.date)} · {x.time}
+            {formatVnDate(x.date)} · {sessionTimeRange(x)}
           </b>{' '}
           <StatusTag status={x.status} />
-          {x.moved ? <small> (đã dời {x.moved} lần)</small> : null}
           <br />
-          Mức {RISK_LEVEL_LABELS[level]} · {x.area ?? '—'}
+          Mức <RiskTag level={x.offenderRiskLevel} /> · {scheduleArea(x)}
         </p>
-        {x.pendingMove ? (
-          <div className="note" style={{ ['--c' as string]: '#8b5cf6' }}>
-            Đang chờ duyệt dời lịch sang{' '}
-            <b>
-              {formatVnDate(x.pendingMove.date)} {x.pendingMove.time}
-            </b>
-            <br />
-            <small>{x.pendingMove.reason}</small>
-          </div>
-        ) : null}
-        <div className="acts" style={{ justifyContent: 'flex-start' }}>
-          {future ? (
-            <button type="button" className="btn pri" onClick={() => handleMove(x)}>
-              Dời lịch
-            </button>
+        <p className="cur">
+          Cán bộ phụ trách: <b>{x.officerName ?? '—'}</b>
+          {x.offenderCode ? (
+            <>
+              <br />
+              Mã hồ sơ: <b>{x.offenderCode}</b>
+            </>
           ) : null}
-          {dueNow ? (
-            <button type="button" className="btn pri" onClick={() => handleSubmitResult(x)}>
-              Nộp minh chứng, chấm điểm
+          {x.location ? (
+            <>
+              <br />
+              Địa điểm: <b>{x.location}</b>
+            </>
+          ) : null}
+          {x.note ? (
+            <>
+              <br />
+              Ghi chú: {x.note}
+            </>
+          ) : null}
+        </p>
+        <div className="acts" style={{ justifyContent: 'flex-start' }}>
+          {canDelete && x.status !== 'CANCELLED' ? (
+            <button
+              type="button"
+              className="btn pri"
+              onClick={() => void handleDeleteSession(x)}
+              disabled={deletingId === x.id}
+            >
+              {deletingId === x.id ? 'Đang huỷ...' : 'Huỷ lịch'}
             </button>
           ) : null}
         </div>
-        {future && subject ? (
-          <p className="cur" style={{ marginTop: 12 }}>
-            Đã dời {subject.moves}/6 lần của đối tượng này.
-          </p>
-        ) : null}
       </AppModal>
     );
   };
@@ -206,9 +241,11 @@ export function CalendarPage() {
           </p>
         </div>
         <div className="acts">
-          <button type="button" className="btn pri" onClick={handleCreateSchedule}>
-            <AppSvgIcon name="plus" /> Xếp lịch tháng
-          </button>
+          {canCreate ? (
+            <button type="button" className="btn pri" onClick={() => openCreateModal(null)}>
+              <AppSvgIcon name="plus" /> Xếp lịch tháng
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -218,14 +255,13 @@ export function CalendarPage() {
           {due.map((x) => (
             <div className="item" key={x.id}>
               <div>
-                <b>{x.subjectName}</b>
+                <b>{x.offenderName}</b>
                 <small>
-                  {x.time} · {formatVnDate(x.date)}
-                  {x.status === 'result_back' && x.reason ? ` · bị trả lại: ${x.reason}` : ''}
+                  {sessionTimeRange(x)} · {formatVnDate(x.date)}
                 </small>
               </div>
-              <button type="button" className="btn pri sm" onClick={() => handleSubmitResult(x)}>
-                <AppSvgIcon name="clip" /> Nộp ngay
+              <button type="button" className="btn pri sm" onClick={() => setActiveSession(x)}>
+                <AppSvgIcon name="clip" /> Xem chi tiết
               </button>
             </div>
           ))}
@@ -267,11 +303,11 @@ export function CalendarPage() {
                 <div
                   key={cell.iso}
                   className={`day${cell.inMonth ? '' : ' off'}${cell.isToday ? ' today' : ''}`}
-                  onClick={() => handleDayClick(cell.iso)}
+                  onClick={() => handleDayClick(cell)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') handleDayClick(cell.iso);
+                    if (event.key === 'Enter' || event.key === ' ') handleDayClick(cell);
                   }}
                 >
                   <i>{cell.day}</i>
@@ -279,13 +315,14 @@ export function CalendarPage() {
                     <span
                       key={x.id}
                       className="ev"
-                      style={{ ['--c' as string]: SESSION_STATUS[x.status].color }}
+                      style={{ ['--c' as string]: SCHEDULE_STATUS[x.status].color }}
                       onClick={(event) => {
                         event.stopPropagation();
                         setActiveSession(x);
                       }}
                     >
-                      {x.time.slice(0, 2)}h {x.subjectName.split(' ').slice(-2).join(' ')}
+                      {x.startTime.slice(0, 2)}h{' '}
+                      {x.offenderName.split(' ').slice(-2).join(' ')}
                     </span>
                   ))}
                 </div>
@@ -293,8 +330,8 @@ export function CalendarPage() {
             })}
           </div>
           <div className="legend">
-            {Object.values(SESSION_STATUS)
-              .filter((s) => s.label !== SESSION_STATUS.cancel.label)
+            {Object.values(SCHEDULE_STATUS)
+              .filter((s) => s.label !== SCHEDULE_STATUS.CANCELLED.label)
               .map((s) => (
                 <span key={s.label}>
                   <i style={{ ['--c' as string]: s.color }} />
@@ -342,25 +379,27 @@ export function CalendarPage() {
             </tr>
           </thead>
           <tbody>
-            {(() => {
-              const prefix = `${month.year}-${String(month.month + 1).padStart(2, '0')}`;
-              const list = sessions
-                .filter((x) => x.date.startsWith(prefix) && x.status !== 'cancel')
-                .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-              if (list.length === 0) {
+            {isLoading ? (
+              <tr>
+                <td colSpan={6}>
+                  <div className="empty">Đang tải lịch cảm hoá...</div>
+                </td>
+              </tr>
+            ) : sessions.length === 0 ? (
+              <tr>
+                <td colSpan={6}>
+                  <div className="empty">Không có phiên nào trong tháng này</div>
+                </td>
+              </tr>
+            ) : (
+              sessions.map((x) => {
+                const hue = avatarHue(x.offenderName);
                 return (
-                  <tr>
-                    <td colSpan={6}>
-                      <div className="empty">Không có phiên nào trong tháng này</div>
-                    </td>
-                  </tr>
-                );
-              }
-              return list.map((x) => {
-                const subject = MOCK_SUBJECTS.find((s) => s.id === x.subjectId);
-                const hue = avatarHue(x.subjectName);
-                return (
-                  <tr key={x.id} onClick={() => setActiveSession(x)} style={{ cursor: 'pointer' }}>
+                  <tr
+                    key={x.id}
+                    onClick={() => setActiveSession(x)}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <td>
                       <div className="who">
                         <span
@@ -369,31 +408,50 @@ export function CalendarPage() {
                             background: `linear-gradient(135deg,hsl(${hue} 55% 52%),hsl(${hue + 40} 55% 36%))`,
                           }}
                         >
-                          {avatarText(x.subjectName)}
+                          {avatarText(x.offenderName)}
                         </span>
                         <div>
-                          <b>{x.subjectName}</b>
-                          <small>{x.area ?? '—'}</small>
+                          <b>{x.offenderName}</b>
+                          <small>{x.offenderCode ?? '—'}</small>
                         </div>
                       </div>
                     </td>
                     <td>{formatVnDateShort(x.date)}</td>
-                    <td>{x.time}</td>
-                    <td className="hide-m">{x.area ?? '—'}</td>
-                    <td>{riskTag(subject?.riskLevel ?? x.riskLevel)}</td>
+                    <td>{sessionTimeRange(x)}</td>
+                    <td className="hide-m">{scheduleArea(x)}</td>
+                    <td>
+                      <RiskTag level={x.offenderRiskLevel} />
+                    </td>
                     <td>
                       <StatusTag status={x.status} />
                     </td>
                   </tr>
                 );
-              });
-            })()}
+              })
+            )}
           </tbody>
         </table>
       </div>
 
       {renderDayModal()}
       {renderSessionModal()}
+
+      {createOpen ? (
+        <ScheduleCreateModal
+          open
+          initialMonthKey={monthKey}
+          initialDate={createDate}
+          onClose={() => setCreateOpen(false)}
+          onCreated={(created) => {
+            // Đưa lịch về đúng tháng của buổi vừa tạo để thấy ngay trên lưới.
+            const createdMonthKey = created[0]?.monthKey;
+            if (createdMonthKey && createdMonthKey !== monthKey) {
+              const [y, m] = createdMonthKey.split('-').map(Number);
+              if (y && m) setMonth({ year: y, month: m - 1 });
+            }
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -554,6 +554,93 @@ export interface paths {
         patch: operations["OffendersController_restore"];
         trace?: never;
     };
+    "/api/v1/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách lịch cảm hoá (lọc theo tháng, đối tượng, cán bộ, trạng thái) */
+        get: operations["SchedulesController_list"];
+        put?: never;
+        /** Tạo lịch cảm hoá cho một đối tượng trong tháng (nhiều buổi) */
+        post: operations["SchedulesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/unavailable-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách ngày không thể chọn trong tháng (quá khứ, đã có lịch, ...) */
+        get: operations["SchedulesController_unavailableDates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết một buổi lịch cảm hoá */
+        get: operations["SchedulesController_getById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cập nhật buổi lịch cảm hoá (ngày/giờ/ghi chú/trạng thái) */
+        patch: operations["SchedulesController_update"];
+        trace?: never;
+    };
+    "/api/v1/schedules/{id}/soft-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Huỷ/xoá mềm một buổi lịch cảm hoá */
+        patch: operations["SchedulesController_softDelete"];
+        trace?: never;
+    };
+    "/api/v1/schedules/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Khôi phục buổi lịch đã xoá mềm */
+        patch: operations["SchedulesController_restore"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -763,6 +850,49 @@ export interface components {
         SoftDeleteOffenderDto: {
             /** @example Chuyển nơi cư trú */
             reason?: string;
+        };
+        CreateScheduleSessionDto: {
+            /**
+             * @description Ngày diễn ra (YYYY-MM-DD), thuộc tháng đã chọn
+             * @example 2026-12-28
+             */
+            date: string;
+            /**
+             * @description Giờ bắt đầu (HH:mm)
+             * @example 08:30
+             */
+            startTime: string;
+            /**
+             * @description Giờ kết thúc (HH:mm), tuỳ chọn
+             * @example 09:30
+             */
+            endTime?: string;
+            /** @example Nhà văn hoá khu phố */
+            location?: string;
+            note?: string;
+        };
+        CreateScheduleDto: {
+            /** @description UUID đối tượng được lên lịch */
+            offenderId: string;
+            /**
+             * @description Tháng lên lịch (YYYY-MM)
+             * @example 2026-12
+             */
+            monthKey: string;
+            sessions: components["schemas"]["CreateScheduleSessionDto"][];
+        };
+        UpdateScheduleDto: {
+            /** @example 2026-12-28 */
+            date?: string;
+            /** @example 08:30 */
+            startTime?: string;
+            /** @example 09:30 */
+            endTime?: string;
+            /** @example Nhà văn hoá khu phố */
+            location?: string;
+            note?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "PLANNED" | "DONE" | "CANCELLED";
         };
         ApiMetaDto: {
             total: number;
@@ -1633,6 +1763,161 @@ export interface operations {
         };
     };
     OffendersController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_list: {
+        parameters: {
+            query?: {
+                monthKey?: string;
+                offenderId?: string;
+                officerId?: string;
+                status?: "PENDING" | "PLANNED" | "DONE" | "CANCELLED";
+                fromDate?: string;
+                toDate?: string;
+                page?: number;
+                limit?: number;
+                /** @description Tìm theo tên hoặc mã đối tượng */
+                search?: string;
+                /** @description true = chỉ lấy bản ghi đã xoá mềm */
+                includeDeleted?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScheduleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_unavailableDates: {
+        parameters: {
+            query: {
+                /** @description Tháng cần kiểm tra (YYYY-MM) */
+                monthKey: string;
+                /** @description UUID đối tượng (để loại trừ các ngày đã có lịch) */
+                offenderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_getById: {
+        parameters: {
+            query: {
+                includeDeleted: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScheduleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_softDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SchedulesController_restore: {
         parameters: {
             query?: never;
             header?: never;

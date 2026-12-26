@@ -20,6 +20,12 @@ export interface AppSelectProps {
   style?: React.CSSProperties;
   showSearch?: boolean;
   optionFilterProp?: string;
+  /** Tìm kiếm phía server (dùng kèm filterOption={false}). */
+  onSearch?: (value: string) => void;
+  filterOption?: boolean;
+  notFoundContent?: ReactNode;
+  /** Chiều cao vùng danh sách cuộn của dropdown (px). */
+  listHeight?: number;
 }
 
 export function AppSelect({
@@ -35,6 +41,10 @@ export function AppSelect({
   style,
   showSearch,
   optionFilterProp = 'label',
+  onSearch,
+  filterOption,
+  notFoundContent,
+  listHeight,
 }: AppSelectProps) {
   return (
     <Select
@@ -50,6 +60,10 @@ export function AppSelect({
       style={style}
       showSearch={showSearch}
       optionFilterProp={optionFilterProp}
+      onSearch={onSearch}
+      filterOption={filterOption}
+      notFoundContent={notFoundContent}
+      listHeight={listHeight}
     />
   );
 }

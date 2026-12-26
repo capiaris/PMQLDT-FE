@@ -57,6 +57,10 @@ export const PERMISSIONS_BY_ROLE: Record<UserRole, readonly string[]> = {
     'attachments:read',
     'attachments:create',
     'attachments:delete',
+    'schedules:read',
+    'schedules:create',
+    'schedules:update',
+    'schedules:delete',
     'audit-logs:read',
   ],
   COMMANDER: [
@@ -72,6 +76,10 @@ export const PERMISSIONS_BY_ROLE: Record<UserRole, readonly string[]> = {
     'records:update',
     'attachments:read',
     'attachments:create',
+    'schedules:read',
+    'schedules:create',
+    'schedules:update',
+    'schedules:delete',
     'audit-logs:read',
   ],
   OFFICER: [
@@ -84,8 +92,18 @@ export const PERMISSIONS_BY_ROLE: Record<UserRole, readonly string[]> = {
     'records:update',
     'attachments:read',
     'attachments:create',
+    'schedules:read',
+    'schedules:create',
+    'schedules:update',
+    'schedules:delete',
   ],
-  VIEWER: ['units:read', 'offenders:read', 'records:read', 'attachments:read'],
+  VIEWER: [
+    'units:read',
+    'offenders:read',
+    'records:read',
+    'attachments:read',
+    'schedules:read',
+  ],
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
